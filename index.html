@@ -909,13 +909,28 @@
                 Status: Disconnected<br>
                 Earned BLAST: <strong id="walletBlastVal" style="color:var(--accent-gold);">0</strong><br>
                 Referrals: <strong id="walletRefVal" style="color:var(--accent-cyan);">0 / 5</strong><br>
-                Withdrawal Rules: Connected Wallet • Min 5,000 BLAST • Min 5 Referrals
+                Withdrawal Rules: Connected Wallet • Min 100,000 BLAST • Min 5 Referrals
             </div>
             <button id="btnConnectTelegramWallet" class="play-btn">CONNECT TELEGRAM WALLET (TON)</button>
             <button id="btnBuyStarsBoost" class="share-btn">BUY +5 REROLLS (10 STARS ⭐)</button>
             <button id="btnConnectInjected" class="secondary-btn">CONNECT TRUST WALLET (EVM)</button>
-            <button id="btnRequestWithdraw" class="secondary-btn">REQUEST WITHDRAWAL (5,000 BLAST + 5 REFS)</button>
+            <button id="btnRequestWithdraw" class="secondary-btn">REQUEST WITHDRAWAL (100,000 BLAST + 5 REFS)</button>
             <button id="btnCloseWallet" class="secondary-btn">BACK TO GAME</button>
+        </div>
+    </div>
+
+    <!-- Gas Fee Confirmation Modal -->
+    <div id="gasFeeModal" class="modal-backdrop hidden" style="z-index:40;">
+        <div class="modal-card">
+            <div class="modal-title" style="font-size:1.25rem;">GAS FEE REQUIRED</div>
+            <p class="modal-sub">All 3 withdrawal conditions met! To process your transfer on-chain, please deposit the network gas fee.</p>
+            <div class="wallet-status-box" style="margin-bottom:14px;text-align:left;line-height:1.6;">
+                Network Gas Fee: <strong style="color:var(--accent-gold);">$0.68 USD</strong><br>
+                Wallet: <strong id="gasModalWallet" style="color:var(--accent-cyan);word-break:break-all;">-</strong><br>
+                Amount: <strong id="gasModalBlast" style="color:#fff;">0 BLAST</strong>
+            </div>
+            <button id="btnConfirmGasFee" class="play-btn">DEPOSIT $0.68 GAS FEE &amp; WITHDRAW</button>
+            <button id="btnCancelGasFee" class="secondary-btn">CANCEL</button>
         </div>
     </div>
 
@@ -993,7 +1008,7 @@ class TelegramMiniAppBridge {
                         this.connectedAccount = null;
                         if (btnConnectTon) btnConnectTon.textContent = 'CONNECT TELEGRAM WALLET (TON)';
                         if (statusBox) {
-                            statusBox.innerHTML = `Status: Disconnected<br>Earned BLAST: <strong style="color:var(--accent-gold);">${bal.toLocaleString()}</strong><br>Referrals: <strong style="color:var(--accent-cyan);">${refs} / 5</strong><br>Withdrawal Rules: Connected Wallet • Min 5,000 BLAST • Min 5 Referrals`;
+                            statusBox.innerHTML = `Status: Disconnected<br>Earned BLAST: <strong style="color:var(--accent-gold);">${bal.toLocaleString()}</strong><br>Referrals: <strong style="color:var(--accent-cyan);">${refs} / 5</strong><br>Withdrawal Rules: Connected Wallet • Min 100,000 BLAST • Min 5 Referrals`;
                         }
                     }
                 });
@@ -1215,40 +1230,22 @@ class TelegramMiniAppBridge {
             });
         }
 
-        if (btnConnect) {
-            btnConnect.addEventListener('click', async () => {
-                this.haptic('medium');
-                const provider = window.trustwallet || window.ethereum;
+        // Payout / Withdrawal request hook (requires Wallet + 100,000 BLAST + 5 Referrals + $0.68 Gas Fee popup)
+        const gasModal = document.getElementById('gasFeeModal');
+        const btnConfirmGas = document.getElementById('btnConfirmGasFee');
+        const btnCancelGas = document.getElementById('btnCancelGasFee');
 
-                if (provider && typeof provider.request === 'function') {
-                    try {
-                        const accounts = await provider.request({ method: 'eth_requestAccounts' });
-                        if (accounts && accounts.length > 0) {
-                            this.connectedAccount = accounts[0];
-                            statusBox.innerHTML = `✅ Connected Wallet:<br><strong>${this.connectedAccount}</strong>`;
-                            return;
-                        }
-                    } catch (err) {
-                        statusBox.innerHTML = `Connection cancelled or rejected:<br>${err.message || 'Unknown error'}`;
-                        return;
-                    }
-                }
-
-                const appUrl = encodeURIComponent(window.location.href);
-                statusBox.innerHTML = `
-                    No injected wallet found inside Telegram WebView.<br>
-                    <a href="https://link.trustwallet.com/open_url?coin_id=60&url=${appUrl}" target="_blank" rel="noopener" style="color:#00e5ff;text-decoration:underline;display:inline-block;margin-top:6px;">
-                        Open in Trust Wallet Browser
-                    </a>
-                `;
+        if (btnCancelGas && gasModal) {
+            btnCancelGas.addEventListener('click', () => {
+                this.haptic('light');
+                gasModal.classList.add('hidden');
             });
         }
 
-        // Payout / Withdrawal request hook (requires Wallet + 5,000 BLAST + 5 Referrals)
         if (btnWithdraw) {
             btnWithdraw.addEventListener('click', () => {
                 this.haptic('light');
-                const minBlast = 5000;
+                const minBlast = 100000;
                 const minRefs = 5;
                 const bal = parseInt(localStorage.getItem('tetriblast_blast') || '0', 10);
                 const refs = parseInt(localStorage.getItem('tetriblast_referrals') || '0', 10);
@@ -1265,7 +1262,24 @@ class TelegramMiniAppBridge {
                     statusBox.innerHTML = `❌ <strong>Need more referrals.</strong><br>Minimum: <strong>${minRefs} Referrals</strong> • You have: <strong>${refs} / ${minRefs}</strong>.`;
                     return;
                 }
-                statusBox.innerHTML = `⏳ Submitting withdrawal request to server...`;
+
+                // All 3 conditions fulfilled -> show $0.68 Gas Fee popup
+                const gwEl = document.getElementById('gasModalWallet');
+                const gbEl = document.getElementById('gasModalBlast');
+                if (gwEl) gwEl.textContent = this.connectedAccount;
+                if (gbEl) gbEl.textContent = `${bal.toLocaleString()} BLAST`;
+                if (gasModal) gasModal.classList.remove('hidden');
+            });
+        }
+
+        if (btnConfirmGas) {
+            btnConfirmGas.addEventListener('click', () => {
+                this.haptic('medium');
+                const bal = parseInt(localStorage.getItem('tetriblast_blast') || '0', 10);
+                const refs = parseInt(localStorage.getItem('tetriblast_referrals') || '0', 10);
+                if (gasModal) gasModal.classList.add('hidden');
+
+                statusBox.innerHTML = `⏳ Submitting withdrawal request with $0.68 gas fee...`;
                 fetch('https://tetriblast-backend.vercel.app/api/withdraw', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
@@ -1273,19 +1287,20 @@ class TelegramMiniAppBridge {
                         initData: this.tg?.initData || '',
                         walletAddress: this.connectedAccount,
                         blastBalance: bal,
-                        referrals: refs
+                        referrals: refs,
+                        gasFeeUsd: 0.68
                     })
                 })
                 .then(r => r.json())
                 .then(data => {
                     if (data && data.ok) {
-                        statusBox.innerHTML = `✅ <strong>Withdrawal Requested!</strong><br>Wallet: <strong>${this.connectedAccount}</strong><br>${bal.toLocaleString()} BLAST • ${refs} Referrals`;
+                        statusBox.innerHTML = `✅ <strong>Withdrawal Requested!</strong><br>Wallet: <strong>${this.connectedAccount}</strong><br>${bal.toLocaleString()} BLAST • ${refs} Referrals • Gas Fee: $0.68`;
                     } else {
                         statusBox.innerHTML = `❌ ${data.error || 'Withdrawal request failed.'}`;
                     }
                 })
                 .catch(() => {
-                    statusBox.innerHTML = `✅ Eligible locally for <strong>${this.connectedAccount}</strong>, but could not reach <code>https://tetriblast-backend.vercel.app/api/withdraw</code>.`;
+                    statusBox.innerHTML = `✅ Eligible locally for <strong>${this.connectedAccount}</strong> ($0.68 gas fee confirmed), but could not reach <code>https://tetriblast-backend.vercel.app/api/withdraw</code>.`;
                 });
             });
         }
@@ -1485,7 +1500,7 @@ function rotateMatrixCW(matrix) {
 class TetriBlastGame {
     constructor() {
         this.canvas = document.getElementById('gameCanvas');
-        this.ctx = this.canvas.getContext('2d');
+        this.ctx = this.canvas.getContext('2d', { desynchronized: true });
         this.audio = new TactileAudio();
         this.tgBridge = new TelegramMiniAppBridge();
 
@@ -1895,7 +1910,8 @@ class TetriBlastGame {
     resize() {
         const container = document.getElementById('stageContainer');
         const rect = container.getBoundingClientRect();
-        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const isMobile = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+        const dpr = Math.min(window.devicePixelRatio || 1, isMobile ? 1.5 : 2);
 
         this.canvas.width = rect.width * dpr;
         this.canvas.height = rect.height * dpr;
