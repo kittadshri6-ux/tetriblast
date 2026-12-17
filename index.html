@@ -973,7 +973,9 @@ class TelegramMiniAppBridge {
                         this.connectedAccount = `TON:${wallet.account.address}`;
                         const shortAddr = `${wallet.account.address.slice(0, 6)}...${wallet.account.address.slice(-6)}`;
                         if (statusBox) {
-                            statusBox.innerHTML = `✅ Connected DeFi Wallet:<br><strong>${shortAddr}</strong>`;
+                            const bal = parseInt(localStorage.getItem('tetriblast_blast') || '0', 10);
+                            const refs = parseInt(localStorage.getItem('tetriblast_referrals') || '0', 10);
+                            statusBox.innerHTML = `✅ Connected DeFi Wallet: <strong>${shortAddr}</strong><br>Earned BLAST: <strong style="color:var(--accent-gold);">${bal.toLocaleString()}</strong> • Referrals: <strong style="color:var(--accent-cyan);">${refs} / 5</strong>`;
                         }
                     }
                 });
@@ -984,7 +986,11 @@ class TelegramMiniAppBridge {
     }
 
     getReferralLink() {
-        const userId = this.tg?.initDataUnsafe?.user?.id || 'player';
+        const userId = this.tg?.initDataUnsafe?.user?.id || localStorage.getItem('tetriblast_local_id') || (() => {
+            const id = Math.floor(100000 + Math.random() * 900000).toString();
+            localStorage.setItem('tetriblast_local_id', id);
+            return id;
+        })();
         const baseBotUrl = 'https://t.me/YourBot'; // Replace YourBot with your @BotFather username
         return `${baseBotUrl}?startapp=ref_${userId}`;
     }
@@ -1002,14 +1008,18 @@ class TelegramMiniAppBridge {
                 this.haptic('light');
                 const ta = document.createElement('textarea');
                 ta.value = refLink;
+                ta.setAttribute('readonly', '');
+                ta.style.position = 'fixed';
+                ta.style.opacity = '0';
                 document.body.appendChild(ta);
                 ta.select();
+                ta.setSelectionRange(0, refLink.length);
                 try {
                     document.execCommand('copy');
                     btnCopy.textContent = 'COPIED! ✅';
                     setTimeout(() => { btnCopy.textContent = 'COPY INVITE LINK'; }, 1800);
                 } catch (_) {
-                    btnCopy.textContent = 'COPY FAILED';
+                    btnCopy.textContent = 'SELECT & COPY';
                 }
                 document.body.removeChild(ta);
             });
@@ -1060,6 +1070,14 @@ class TelegramMiniAppBridge {
             const startParam = this.tg.initDataUnsafe && this.tg.initDataUnsafe.start_param;
             if (startParam && startParam.startsWith('ref_')) {
                 this.referralBonus = true;
+                const refKey = `tetriblast_ref_done_${startParam}`;
+                if (!localStorage.getItem(refKey)) {
+                    localStorage.setItem(refKey, '1');
+                    const curRefs = parseInt(localStorage.getItem('tetriblast_referrals') || '0', 10) + 1;
+                    localStorage.setItem('tetriblast_referrals', curRefs.toString());
+                    const curBal = parseInt(localStorage.getItem('tetriblast_blast') || '0', 10) + 250;
+                    localStorage.setItem('tetriblast_blast', curBal.toString());
+                }
             }
         } catch (_) {}
 
@@ -1122,43 +1140,55 @@ class TelegramMiniAppBridge {
                 this.haptic('medium');
                 if (this.tonConnectUI) {
                     try {
+                        statusBox.innerHTML = `⏳ Opening Telegram Wallet (TON)...`;
                         await this.tonConnectUI.openModal();
                         return;
                     } catch (err) {
-                        statusBox.innerHTML = `TON Connect could not open modal. Make sure <code>tonconnect-manifest.json</code> is uploaded next to <code>index.html</code> on GitHub Pages.`;
+                        statusBox.innerHTML = `❌ TON Connect error: ${err?.message || 'Make sure <code>tonconnect-manifest.json</code> is uploaded next to <code>index.html</code>.'}`;
                         return;
                     }
                 }
-                this.connectedAccount = 'TON:TelegramWallet';
-                statusBox.innerHTML = `ℹ️ TON Connect SDK did not load yet.<br>Upload <code>tonconnect-manifest.json</code> to your GitHub repo to connect Telegram DeFi Wallet / Tonkeeper.`;
+                statusBox.innerHTML = `❌ TON Connect SDK did not load. Check your internet connection and upload <code>tonconnect-manifest.json</code> next to <code>index.html</code>.`;
             });
         }
 
         if (btnBuyStars) {
-            btnBuyStars.addEventListener('click', () => {
+            btnBuyStars.addEventListener('click', async () => {
                 this.haptic('medium');
                 const backendInvoiceUrl = 'https://tetriblast-backend.vercel.app/api/create-stars-invoice';
-                if (this.tg && typeof this.tg.openInvoice === 'function' && backendInvoiceUrl) {
-                    fetch(backendInvoiceUrl, { method: 'POST' })
-                        .then(r => r.json())
-                        .then(data => {
-                            if (data && data.invoiceLink) {
-                                this.tg.openInvoice(data.invoiceLink, (status) => {
-                                    if (status === 'paid') {
-                                        statusBox.innerHTML = `✅ Payment received! <strong>+5 Rerolls</strong> added.`;
-                                        if (window.tetriBlast) {
-                                            window.tetriBlast.rerollsLeft += 5;
-                                            window.tetriBlast.updateRerollUI();
-                                        }
-                                    }
-                                });
-                            }
+                statusBox.innerHTML = `⏳ Creating Telegram Stars invoice...`;
+                try {
+                    const res = await fetch(backendInvoiceUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            initData: this.tg?.initData || ''
                         })
-                        .catch(() => {
-                            statusBox.innerHTML = `⭐ Could not reach your Stars invoice backend.`;
+                    });
+                    const data = await res.json();
+                    if (!res.ok || !data.invoiceLink) {
+                        statusBox.innerHTML = `❌ Stars error: ${data.error || 'Could not create invoice link.'}`;
+                        return;
+                    }
+                    if (this.tg && typeof this.tg.openInvoice === 'function') {
+                        this.tg.openInvoice(data.invoiceLink, (status) => {
+                            if (status === 'paid') {
+                                statusBox.innerHTML = `✅ Payment received! <strong>+5 Rerolls</strong> added.`;
+                                if (window.tetriBlast) {
+                                    window.tetriBlast.rerollsLeft += 5;
+                                    window.tetriBlast.updateRerollUI();
+                                }
+                            } else if (status === 'cancelled') {
+                                statusBox.innerHTML = `ℹ️ Payment cancelled.`;
+                            } else {
+                                statusBox.innerHTML = `❌ Payment status: ${status}`;
+                            }
                         });
-                } else {
-                    statusBox.innerHTML = `⭐ <strong>Telegram Stars requires a bot backend.</strong><br>Real Stars payments cannot run from static HTML alone. Create a <code>POST</code> endpoint calling Bot API <code>createInvoiceLink</code> with <code>currency: "XTR"</code> and paste its URL into <code>backendInvoiceUrl</code>.`;
+                    } else {
+                        statusBox.innerHTML = `✅ Invoice created! Open this game inside <strong>Telegram</strong> to pay with Stars.`;
+                    }
+                } catch (err) {
+                    statusBox.innerHTML = `❌ Could not reach <code>https://tetriblast-backend.vercel.app</code>.`;
                 }
             });
         }
@@ -2859,11 +2889,15 @@ class TetriBlastGame {
 
         if (this.shakeTime > 0) this.shakeTime = Math.max(0, this.shakeTime - dt);
 
+        const dtSec = Math.min(0.05, dt / 1000);
+        const smoothCell = 1 - Math.pow(0.0005, dtSec);
+        const smoothDrop = 1 - Math.pow(0.0002, dtSec);
+
         for (let r = 0; r < this.GRID_SIZE; r++) {
             for (let c = 0; c < this.GRID_SIZE; c++) {
                 const vis = this.cellVisuals[r][c];
-                vis.scale += (1 - vis.scale) * 0.22;
-                vis.offsetY += (0 - vis.offsetY) * 0.26;
+                vis.scale += (1 - vis.scale) * smoothCell;
+                vis.offsetY += (0 - vis.offsetY) * smoothDrop;
                 if (vis.flash > 0) vis.flash = Math.max(0, vis.flash - dt * 0.003);
             }
         }
@@ -2871,10 +2905,12 @@ class TetriBlastGame {
         for (let i = 0; i < 3; i++) {
             const p = this.tray[i];
             if (!p) continue;
-            const stiffness = (this.draggingIndex === i) ? 0.46 : 0.24;
+            const stiffness = (this.draggingIndex === i)
+                ? (1 - Math.pow(0.000001, dtSec))
+                : (1 - Math.pow(0.0003, dtSec));
             p.x += (p.targetX - p.x) * stiffness;
             p.y += (p.targetY - p.y) * stiffness;
-            p.scale += (p.targetScale - p.scale) * 0.25;
+            p.scale += (p.targetScale - p.scale) * (1 - Math.pow(0.0002, dtSec));
         }
 
         for (let i = this.particles.length - 1; i >= 0; i--) {
@@ -2944,11 +2980,12 @@ class TetriBlastGame {
         const pal = theme.palette[colorKey] || theme.palette.cyan;
         const pad = Math.max(1.5, size * 0.055);
         const s = (size - pad * 2) * scale;
+        if (s <= 1) return;
         const cx = x + size / 2;
         const cy = y + size / 2;
         const left = cx - s / 2;
         const top = cy - s / 2;
-        const radius = Math.max(4, s * 0.22);
+        const radius = Math.max(0, Math.min(s / 2, Math.max(4, s * 0.22)));
 
         ctx.save();
         ctx.globalAlpha = alpha;
@@ -2995,7 +3032,7 @@ class TetriBlastGame {
             const pulse = 0.85 + Math.sin(this.animClock * 3) * 0.15;
             ctx.fillStyle = '#fff59d';
             ctx.beginPath();
-            ctx.arc(cx, cy, s * 0.24 * pulse, 0, Math.PI * 2);
+            ctx.arc(cx, cy, Math.max(0, s * 0.24 * pulse), 0, Math.PI * 2);
             ctx.fill();
             ctx.strokeStyle = '#ff3d00';
             ctx.lineWidth = 2;
@@ -3012,7 +3049,7 @@ class TetriBlastGame {
             ctx.stroke();
             ctx.fillStyle = '#ffffff';
             ctx.beginPath();
-            ctx.arc(cx, cy, s * 0.11, 0, Math.PI * 2);
+            ctx.arc(cx, cy, Math.max(0, s * 0.11), 0, Math.PI * 2);
             ctx.fill();
         } else if (special === 'gem2x') {
             ctx.fillStyle = '#ffd600';
