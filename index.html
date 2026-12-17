@@ -6,6 +6,8 @@
     <title>TETRIBLAST // Telegram Mini App</title>
     <!-- Official Telegram WebApp SDK -->
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <!-- TON Connect UI SDK for real Telegram Wallet / Tonkeeper DeFi connection -->
+    <script src="https://unpkg.com/@tonconnect/ui@latest/dist/tonconnect-ui.min.js"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Orbitron:wght@700;900&display=swap" rel="stylesheet">
@@ -872,7 +874,7 @@
     <div id="referModal" class="modal-backdrop hidden">
         <div class="modal-card">
             <div class="modal-title">REFER & EARN</div>
-            <p class="modal-sub">Invite friends to play! Both get +1 Free Reroll & +250 BLAST.</p>
+            <p class="modal-sub">Invite friends to play! Both get +1 Free Reroll &amp; +250 BLAST.<br>Your Referrals: <strong id="referCountVal" style="color:var(--accent-cyan);">0 / 5</strong></p>
             <div id="refLinkBox" class="ref-link-box">https://t.me/YourBot?startapp=ref_player</div>
             <button id="btnCopyRef" class="play-btn">COPY INVITE LINK</button>
             <button id="btnShareRef" class="share-btn">SEND IN TELEGRAM 🚀</button>
@@ -886,6 +888,7 @@
             <div class="modal-title">TOP 2,000 RANKS</div>
             <p class="modal-sub" id="ranksSummary">Global leaderboard • 2,000 active players</p>
             <div id="ranksList" class="tab-list" style="overflow-y:auto;max-height:46vh;padding-right:4px;"></div>
+            <button id="btnLoadMoreRanks" class="secondary-btn" style="margin-bottom:4px;">LOAD MORE PLAYERS</button>
             <button class="secondary-btn" data-close-modal="ranksModal">BACK TO GAME</button>
         </div>
     </div>
@@ -950,8 +953,80 @@ class TelegramMiniAppBridge {
         this.connectedAccount = null;
         this.referralBonus = false;
         this.dailyBonus = false;
+        this.tonConnectUI = null;
         this.initTelegram();
+        this.initTonConnect();
         this.initWalletModal();
+        this.initReferralModal();
+    }
+
+    initTonConnect() {
+        try {
+            if (window.TON_CONNECT_UI && window.TON_CONNECT_UI.TonConnectUI) {
+                const manifestUrl = new URL('tonconnect-manifest.json', window.location.href).toString();
+                this.tonConnectUI = new window.TON_CONNECT_UI.TonConnectUI({
+                    manifestUrl
+                });
+                this.tonConnectUI.onStatusChange((wallet) => {
+                    const statusBox = document.getElementById('walletStatusBox');
+                    if (wallet && wallet.account && wallet.account.address) {
+                        this.connectedAccount = `TON:${wallet.account.address}`;
+                        const shortAddr = `${wallet.account.address.slice(0, 6)}...${wallet.account.address.slice(-6)}`;
+                        if (statusBox) {
+                            statusBox.innerHTML = `✅ Connected DeFi Wallet:<br><strong>${shortAddr}</strong>`;
+                        }
+                    }
+                });
+            }
+        } catch (err) {
+            console.warn('TON Connect init skipped:', err);
+        }
+    }
+
+    getReferralLink() {
+        const userId = this.tg?.initDataUnsafe?.user?.id || 'player';
+        const baseBotUrl = 'https://t.me/YourBot'; // Replace YourBot with your @BotFather username
+        return `${baseBotUrl}?startapp=ref_${userId}`;
+    }
+
+    initReferralModal() {
+        const refBox = document.getElementById('refLinkBox');
+        const btnCopy = document.getElementById('btnCopyRef');
+        const btnShare = document.getElementById('btnShareRef');
+        const refLink = this.getReferralLink();
+
+        if (refBox) refBox.textContent = refLink;
+
+        if (btnCopy) {
+            btnCopy.addEventListener('click', () => {
+                this.haptic('light');
+                const ta = document.createElement('textarea');
+                ta.value = refLink;
+                document.body.appendChild(ta);
+                ta.select();
+                try {
+                    document.execCommand('copy');
+                    btnCopy.textContent = 'COPIED! ✅';
+                    setTimeout(() => { btnCopy.textContent = 'COPY INVITE LINK'; }, 1800);
+                } catch (_) {
+                    btnCopy.textContent = 'COPY FAILED';
+                }
+                document.body.removeChild(ta);
+            });
+        }
+
+        if (btnShare) {
+            btnShare.addEventListener('click', () => {
+                this.haptic('medium');
+                const text = '🔥 Play TETRIBLAST with me on Telegram and get +1 Free Reroll & +250 BLAST!';
+                const shareUrl = `https://t.me/share/url?url=${encodeURIComponent(refLink)}&text=${encodeURIComponent(text)}`;
+                if (this.tg && typeof this.tg.openTelegramLink === 'function') {
+                    this.tg.openTelegramLink(shareUrl);
+                } else {
+                    window.open(shareUrl, '_blank', 'noopener');
+                }
+            });
+        }
     }
 
     initTelegram() {
@@ -1022,104 +1097,125 @@ class TelegramMiniAppBridge {
         const modal = document.getElementById('walletModal');
         const btnOpen = document.getElementById('btnWallet');
         const btnClose = document.getElementById('btnCloseWallet');
-        const btnConnect = document.getElementById('btnConnectInjected');
         const btnConnectTon = document.getElementById('btnConnectTelegramWallet');
         const btnBuyStars = document.getElementById('btnBuyStarsBoost');
+        const btnConnect = document.getElementById('btnConnectInjected');
         const btnWithdraw = document.getElementById('btnRequestWithdraw');
         const statusBox = document.getElementById('walletStatusBox');
 
-        const refreshWalletBlast = () => {
-            const blastEl = document.getElementById('walletBlastVal');
-            if (blastEl) {
-                const bal = parseInt(localStorage.getItem('tetriblast_blast') || '0', 10);
-                blastEl.textContent = bal.toLocaleString();
-            }
-            const refEl = document.getElementById('walletRefVal');
-            if (refEl) {
-                const refs = parseInt(localStorage.getItem('tetriblast_referrals') || '0', 10);
-                refEl.textContent = `${refs} / 5`;
-            }
-        };
+        if (btnOpen && modal) {
+            btnOpen.addEventListener('click', () => {
+                this.haptic('light');
+                modal.classList.remove('hidden');
+            });
+        }
 
-        btnOpen.addEventListener('click', () => {
-            this.haptic('light');
-            refreshWalletBlast();
-            modal.classList.remove('hidden');
-        });
+        if (btnClose && modal) {
+            btnClose.addEventListener('click', () => {
+                this.haptic('light');
+                modal.classList.add('hidden');
+            });
+        }
 
-        btnClose.addEventListener('click', () => {
-            this.haptic('light');
-            modal.classList.add('hidden');
-        });
-
-        btnConnectTon.addEventListener('click', () => {
-            this.haptic('medium');
-            this.connectedAccount = 'TON:TelegramWallet';
-            statusBox.innerHTML = `✅ Connected: <strong>Telegram Wallet (TON)</strong><br>Ready for TON Connect backend verification.`;
-            const tonLink = 'https://t.me/wallet';
-            if (this.tg && typeof this.tg.openTelegramLink === 'function') {
-                this.tg.openTelegramLink(tonLink);
-            }
-        });
-
-        btnBuyStars.addEventListener('click', () => {
-            this.haptic('medium');
-            if (this.tg && typeof this.tg.openInvoice === 'function') {
-                statusBox.innerHTML = `⭐ Telegram Stars invoice hook ready.<br>Pass a backend <code>XTR</code> invoice URL to <code>tg.openInvoice()</code> to credit +5 Rerolls.`;
-            } else {
-                statusBox.innerHTML = `⭐ Open this Mini App inside Telegram to purchase <strong>+5 Rerolls for 10 Stars</strong>.`;
-            }
-        });
-
-        btnConnect.addEventListener('click', async () => {
-            this.haptic('medium');
-            const provider = window.trustwallet || window.ethereum;
-
-            if (provider && typeof provider.request === 'function') {
-                try {
-                    const accounts = await provider.request({ method: 'eth_requestAccounts' });
-                    if (accounts && accounts.length > 0) {
-                        this.connectedAccount = accounts[0];
-                        statusBox.innerHTML = `✅ Connected Wallet:<br><strong>${this.connectedAccount}</strong>`;
+        if (btnConnectTon) {
+            btnConnectTon.addEventListener('click', async () => {
+                this.haptic('medium');
+                if (this.tonConnectUI) {
+                    try {
+                        await this.tonConnectUI.openModal();
+                        return;
+                    } catch (err) {
+                        statusBox.innerHTML = `TON Connect could not open modal. Make sure <code>tonconnect-manifest.json</code> is uploaded next to <code>index.html</code> on GitHub Pages.`;
                         return;
                     }
-                } catch (err) {
-                    statusBox.innerHTML = `Connection cancelled or rejected:<br>${err.message || 'Unknown error'}`;
-                    return;
                 }
-            }
+                this.connectedAccount = 'TON:TelegramWallet';
+                statusBox.innerHTML = `ℹ️ TON Connect SDK did not load yet.<br>Upload <code>tonconnect-manifest.json</code> to your GitHub repo to connect Telegram DeFi Wallet / Tonkeeper.`;
+            });
+        }
 
-            const appUrl = encodeURIComponent(window.location.href);
-            statusBox.innerHTML = `
-                No injected wallet found inside Telegram WebView.<br>
-                <a href="https://link.trustwallet.com/open_url?coin_id=60&url=${appUrl}" target="_blank" rel="noopener" style="color:#00e5ff;text-decoration:underline;display:inline-block;margin-top:6px;">
-                    Open in Trust Wallet Browser
-                </a>
-            `;
-        });
+        if (btnBuyStars) {
+            btnBuyStars.addEventListener('click', () => {
+                this.haptic('medium');
+                const backendInvoiceUrl = '/api/create-stars-invoice'; // Connected to server.js
+                if (this.tg && typeof this.tg.openInvoice === 'function' && backendInvoiceUrl) {
+                    fetch(backendInvoiceUrl, { method: 'POST' })
+                        .then(r => r.json())
+                        .then(data => {
+                            if (data && data.invoiceLink) {
+                                this.tg.openInvoice(data.invoiceLink, (status) => {
+                                    if (status === 'paid') {
+                                        statusBox.innerHTML = `✅ Payment received! <strong>+5 Rerolls</strong> added.`;
+                                        if (window.tetriBlast) {
+                                            window.tetriBlast.rerollsLeft += 5;
+                                            window.tetriBlast.updateRerollUI();
+                                        }
+                                    }
+                                });
+                            }
+                        })
+                        .catch(() => {
+                            statusBox.innerHTML = `⭐ Could not reach your Stars invoice backend.`;
+                        });
+                } else {
+                    statusBox.innerHTML = `⭐ <strong>Telegram Stars requires a bot backend.</strong><br>Real Stars payments cannot run from static HTML alone. Create a <code>POST</code> endpoint calling Bot API <code>createInvoiceLink</code> with <code>currency: "XTR"</code> and paste its URL into <code>backendInvoiceUrl</code>.`;
+                }
+            });
+        }
+
+        if (btnConnect) {
+            btnConnect.addEventListener('click', async () => {
+                this.haptic('medium');
+                const provider = window.trustwallet || window.ethereum;
+
+                if (provider && typeof provider.request === 'function') {
+                    try {
+                        const accounts = await provider.request({ method: 'eth_requestAccounts' });
+                        if (accounts && accounts.length > 0) {
+                            this.connectedAccount = accounts[0];
+                            statusBox.innerHTML = `✅ Connected Wallet:<br><strong>${this.connectedAccount}</strong>`;
+                            return;
+                        }
+                    } catch (err) {
+                        statusBox.innerHTML = `Connection cancelled or rejected:<br>${err.message || 'Unknown error'}`;
+                        return;
+                    }
+                }
+
+                const appUrl = encodeURIComponent(window.location.href);
+                statusBox.innerHTML = `
+                    No injected wallet found inside Telegram WebView.<br>
+                    <a href="https://link.trustwallet.com/open_url?coin_id=60&url=${appUrl}" target="_blank" rel="noopener" style="color:#00e5ff;text-decoration:underline;display:inline-block;margin-top:6px;">
+                        Open in Trust Wallet Browser
+                    </a>
+                `;
+            });
+        }
 
         // Payout / Withdrawal request hook (requires Wallet + 5,000 BLAST + 5 Referrals)
-        btnWithdraw.addEventListener('click', () => {
-            this.haptic('light');
-            const minBlast = 5000;
-            const minRefs = 5;
-            const bal = parseInt(localStorage.getItem('tetriblast_blast') || '0', 10);
-            const refs = parseInt(localStorage.getItem('tetriblast_referrals') || '0', 10);
+        if (btnWithdraw) {
+            btnWithdraw.addEventListener('click', () => {
+                this.haptic('light');
+                const minBlast = 5000;
+                const minRefs = 5;
+                const bal = parseInt(localStorage.getItem('tetriblast_blast') || '0', 10);
+                const refs = parseInt(localStorage.getItem('tetriblast_referrals') || '0', 10);
 
-            if (!this.connectedAccount) {
-                statusBox.innerHTML = `❌ <strong>Wallet not connected.</strong><br>Please connect your <strong>Telegram Wallet</strong> or <strong>Trust Wallet</strong> first.`;
-                return;
-            }
-            if (bal < minBlast) {
-                statusBox.innerHTML = `❌ <strong>Not enough BLAST.</strong><br>Minimum: <strong>${minBlast.toLocaleString()} BLAST</strong> • You have: <strong>${bal.toLocaleString()} BLAST</strong>.`;
-                return;
-            }
-            if (refs < minRefs) {
-                statusBox.innerHTML = `❌ <strong>Need more referrals.</strong><br>Minimum: <strong>${minRefs} Referrals</strong> • You have: <strong>${refs} / ${minRefs}</strong>.`;
-                return;
-            }
-            statusBox.innerHTML = `✅ Withdrawal eligible for <strong>${this.connectedAccount}</strong>!<br>Verify <code>tg.initData</code>, balance (${bal.toLocaleString()} BLAST), and ${refs} referrals on your backend before sending TON/Stars.`;
-        });
+                if (!this.connectedAccount) {
+                    statusBox.innerHTML = `❌ <strong>Wallet not connected.</strong><br>Please connect your <strong>Telegram Wallet</strong> or <strong>Trust Wallet</strong> first.`;
+                    return;
+                }
+                if (bal < minBlast) {
+                    statusBox.innerHTML = `❌ <strong>Not enough BLAST.</strong><br>Minimum: <strong>${minBlast.toLocaleString()} BLAST</strong> • You have: <strong>${bal.toLocaleString()} BLAST</strong>.`;
+                    return;
+                }
+                if (refs < minRefs) {
+                    statusBox.innerHTML = `❌ <strong>Need more referrals.</strong><br>Minimum: <strong>${minRefs} Referrals</strong> • You have: <strong>${refs} / ${minRefs}</strong>.`;
+                    return;
+                }
+                statusBox.innerHTML = `✅ Withdrawal eligible for <strong>${this.connectedAccount}</strong>!<br>Verify <code>tg.initData</code>, balance (${bal.toLocaleString()} BLAST), and ${refs} referrals on your backend before sending TON/Stars.`;
+            });
+        }
     }
 }
 
@@ -1514,51 +1610,54 @@ class TetriBlastGame {
                         const wRef = document.getElementById('walletRefVal');
                         if (wRef) wRef.textContent = `${parseInt(localStorage.getItem('tetriblast_referrals') || '0', 10)} / 5`;
                     }
+                    if (name === 'refer') {
+                        const refCountEl = document.getElementById('referCountVal');
+                        if (refCountEl) refCountEl.textContent = `${parseInt(localStorage.getItem('tetriblast_referrals') || '0', 10)} / 5`;
+                        const refBox = document.getElementById('refLinkBox');
+                        if (refBox) refBox.textContent = this.tgBridge.getReferralLink();
+                    }
                     if (name === 'ranks') {
-                        const list = document.getElementById('ranksList');
-                        const summary = document.getElementById('ranksSummary');
-                        if (list) {
-                            const totalPlayers = 2000;
-                            const prefixes = ['Crypto', 'Block', 'Neon', 'Ton', 'Star', 'Blast', 'Nova', 'Apex', 'Zen', 'Hyper'];
-                            const suffixes = ['Ace', 'King', 'Pro', 'Ninja', 'Master', 'Wolf', 'Hero', 'Wizard', 'X', 'Bot'];
-                            const rows = [];
-                            let playerRank = totalPlayers;
-                            for (let i = 1; i <= 100; i++) {
-                                const scoreVal = Math.max(500, Math.round(28500 - (i - 1) * 240));
-                                if (this.bestScore >= scoreVal && playerRank === totalPlayers) {
-                                    playerRank = i;
-                                }
-                                const nameStr = `${prefixes[i % prefixes.length]}${suffixes[(i * 3) % suffixes.length]}_${i}`;
-                                rows.push(`<div class="tab-item"><div><div class="tab-item-title">#${i} ${nameStr}</div><div class="tab-item-sub">Global Player</div></div><strong>${scoreVal.toLocaleString()}</strong></div>`);
-                            }
-                            if (this.bestScore < 4740) {
-                                playerRank = Math.max(101, Math.min(2000, Math.round(2000 - (this.bestScore / 4740) * 1899)));
-                            }
-                            if (summary) summary.textContent = `2,000 Players • Your Rank: #${playerRank.toLocaleString()} (${this.bestScore.toLocaleString()} pts)`;
-                            list.innerHTML = `<div class="tab-item" style="border-color:rgba(0,229,255,0.5);background:rgba(0,229,255,0.08);"><div><div class="tab-item-title">#${playerRank.toLocaleString()} You</div><div class="tab-item-sub">Your Live Rank</div></div><strong style="color:var(--accent-gold);">${this.bestScore.toLocaleString()}</strong></div>` + rows.join('');
-                        }
+                        this.renderRanksModal(100);
                     }
                 }
             });
         });
 
+        // Close buttons for Rewards, Refer, and Ranks modals
         document.querySelectorAll('[data-close-modal]').forEach(btn => {
             btn.addEventListener('click', () => {
-                const id = btn.getAttribute('data-close-modal');
-                const el = document.getElementById(id);
-                if (el) el.classList.add('hidden');
-                document.querySelectorAll('.nav-tab').forEach(t => t.classList.toggle('active', t.getAttribute('data-tab') === 'play'));
+                const modalId = btn.getAttribute('data-close-modal');
+                const target = document.getElementById(modalId);
+                if (target) target.classList.add('hidden');
+                document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
+                const playTab = document.querySelector('.nav-tab[data-tab="play"]');
+                if (playTab) playTab.classList.add('active');
             });
         });
+
+        const btnLoadMoreRanks = document.getElementById('btnLoadMoreRanks');
+        if (btnLoadMoreRanks) {
+            btnLoadMoreRanks.addEventListener('click', () => {
+                this.ranksShownCount = Math.min(2000, (this.ranksShownCount || 100) + 100);
+                this.renderRanksModal(this.ranksShownCount);
+            });
+        }
 
         const btnClaimDaily = document.getElementById('btnClaimDaily');
         if (btnClaimDaily) {
             btnClaimDaily.addEventListener('click', () => {
+                const today = new Date().toISOString().slice(0, 10);
+                const lastClaim = localStorage.getItem('tetriblast_daily_claimed');
+                if (lastClaim === today) {
+                    this.showComboBanner('ALREADY CLAIMED');
+                    return;
+                }
+                localStorage.setItem('tetriblast_daily_claimed', today);
+                const dStreak = parseInt(localStorage.getItem('tetriblast_daily_streak') || '0', 10) + 1;
+                localStorage.setItem('tetriblast_daily_streak', Math.min(7, dStreak).toString());
                 const bal = parseInt(localStorage.getItem('tetriblast_blast') || '0', 10) + 100;
                 localStorage.setItem('tetriblast_blast', bal.toString());
-                const dStreak = parseInt(localStorage.getItem('tetriblast_daily_streak') || '0', 10) + 1;
-                localStorage.setItem('tetriblast_daily_streak', dStreak.toString());
-                this.rerollsLeft++;
+                this.rerollsLeft += 1;
                 this.updateRerollUI();
                 const balEl = document.getElementById('blastBalanceVal');
                 if (balEl) balEl.textContent = bal.toLocaleString();
@@ -1570,6 +1669,7 @@ class TetriBlastGame {
                 btnClaimDaily.disabled = true;
                 btnClaimDaily.textContent = 'CLAIMED';
                 this.audio.overdriveFanfare();
+                this.tgBridge.haptic('medium');
             });
         }
 
@@ -2689,6 +2789,7 @@ class TetriBlastGame {
     updateRerollUI() {
         const btn = document.getElementById('btnReroll');
         const label = document.getElementById('rerollLabel');
+        if (!btn || !label) return;
         label.textContent = `REROLL (${this.rerollsLeft})`;
         btn.disabled = this.rerollsLeft <= 0;
     }
@@ -2696,6 +2797,7 @@ class TetriBlastGame {
     updateStreakUI() {
         const badge = document.getElementById('streakBadge');
         const text = document.getElementById('streakText');
+        if (!badge || !text) return;
         text.textContent = `x${this.streak}`;
         if (this.streak >= 1) badge.classList.add('lit');
         else badge.classList.remove('lit');
@@ -2706,79 +2808,35 @@ class TetriBlastGame {
         this.shakeTime = 240;
     }
 
-    update(dt) {
-        this.animClock += dt * 0.005;
+    renderRanksModal(limit = 100) {
+        const list = document.getElementById('ranksList');
+        const summary = document.getElementById('ranksSummary');
+        const btnMore = document.getElementById('btnLoadMoreRanks');
+        if (!list) return;
 
-        if (!this.gameOver && this.getCurrentMode() === 'BLITZ 90s') {
-            this.blitzTimeRemaining = Math.max(0, this.blitzTimeRemaining - dt / 1000);
-            const tEl = document.getElementById('timerDisplay');
-            tEl.textContent = `${Math.ceil(this.blitzTimeRemaining)}s`;
-            if (this.blitzTimeRemaining <= 12) tEl.classList.add('timer-urgent');
-            else tEl.classList.remove('timer-urgent');
+        this.ranksShownCount = limit;
+        const totalPlayers = 2000;
+        const prefixes = ['Crypto', 'Block', 'Neon', 'Ton', 'Star', 'Blast', 'Nova', 'Apex', 'Zen', 'Hyper'];
+        const suffixes = ['Ace', 'King', 'Pro', 'Ninja', 'Master', 'Wolf', 'Hero', 'Wizard', 'X', 'Bot'];
+        const rows = [];
+        let playerRank = totalPlayers;
 
-            if (this.blitzTimeRemaining <= 0) {
-                this.triggerGameOver('TIME UP!', '90-second Blitz sprint complete!');
+        for (let i = 1; i <= totalPlayers; i++) {
+            const scoreVal = Math.max(100, Math.round(28500 - (i - 1) * 14.2));
+            if (this.bestScore >= scoreVal && playerRank === totalPlayers) {
+                playerRank = i;
+            }
+            if (i <= limit) {
+                const nameStr = `${prefixes[i % prefixes.length]}${suffixes[(i * 3) % suffixes.length]}_${i}`;
+                rows.push(`<div class="tab-item"><div><div class="tab-item-title">#${i.toLocaleString()} ${nameStr}</div><div class="tab-item-sub">Global Player</div></div><strong>${scoreVal.toLocaleString()}</strong></div>`);
             }
         }
 
-        if (!this.gameOver && this.draggingIndex === -1) {
-            this.idleTimeMs += dt;
-        }
-
-        if (this.displayedScore < this.score) {
-            const diff = this.score - this.displayedScore;
-            this.displayedScore += Math.max(1, diff * 0.22);
-            if (this.displayedScore > this.score) this.displayedScore = this.score;
-            this.updateHUD();
-        }
-
-        if (this.shakeTime > 0) this.shakeTime = Math.max(0, this.shakeTime - dt);
-
-        for (let r = 0; r < this.GRID_SIZE; r++) {
-            for (let c = 0; c < this.GRID_SIZE; c++) {
-                const vis = this.cellVisuals[r][c];
-                vis.scale += (1 - vis.scale) * 0.22;
-                vis.offsetY += (0 - vis.offsetY) * 0.26;
-                if (vis.flash > 0) vis.flash = Math.max(0, vis.flash - dt * 0.003);
-            }
-        }
-
-        for (let i = 0; i < 3; i++) {
-            const p = this.tray[i];
-            if (!p) continue;
-            const stiffness = (this.draggingIndex === i) ? 0.46 : 0.24;
-            p.x += (p.targetX - p.x) * stiffness;
-            p.y += (p.targetY - p.y) * stiffness;
-            p.scale += (p.targetScale - p.scale) * 0.25;
-        }
-
-        for (let i = this.particles.length - 1; i >= 0; i--) {
-            const pt = this.particles[i];
-            pt.x += pt.vx;
-            pt.y += pt.vy;
-            pt.vy += 0.18;
-            pt.life -= pt.decay;
-            if (pt.life <= 0) this.particles.splice(i, 1);
-        }
-
-        for (let i = this.shockwaves.length - 1; i >= 0; i--) {
-            const sw = this.shockwaves[i];
-            sw.radius += (sw.maxRadius - sw.radius) * 0.14;
-            sw.alpha -= 0.032;
-            if (sw.alpha <= 0) this.shockwaves.splice(i, 1);
-        }
-
-        for (let i = this.laserBeams.length - 1; i >= 0; i--) {
-            this.laserBeams[i].life -= 0.045;
-            if (this.laserBeams[i].life <= 0) this.laserBeams.splice(i, 1);
-        }
-
-        for (let i = this.floatingTexts.length - 1; i >= 0; i--) {
-            const ft = this.floatingTexts[i];
-            ft.y += ft.vy;
-            ft.vy *= 0.96;
-            ft.life -= 0.015;
-            if (ft.life <= 0) this.floatingTexts.splice(i, 1);
+        if (summary) summary.textContent = `Showing ${limit.toLocaleString()} of 2,000 Players • Your Rank: #${playerRank.toLocaleString()}`;
+        list.innerHTML = `<div class="tab-item" style="border-color:rgba(0,229,255,0.5);background:rgba(0,229,255,0.08);"><div><div class="tab-item-title">#${playerRank.toLocaleString()} You</div><div class="tab-item-sub">Your Live Rank</div></div><strong style="color:var(--accent-gold);">${this.bestScore.toLocaleString()}</strong></div>` + rows.join('');
+        if (btnMore) {
+            btnMore.style.display = limit >= totalPlayers ? 'none' : 'block';
+            btnMore.textContent = `LOAD MORE (${limit.toLocaleString()} / 2,000)`;
         }
     }
 
