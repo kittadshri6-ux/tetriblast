@@ -853,8 +853,8 @@
                 </div>
                 <div class="tab-item">
                     <div>
-                        <div class="tab-item-title">4. Join Telegram Channel</div>
-                        <div class="tab-item-sub">Follow updates • +200 BLAST</div>
+                        <div class="tab-item-title">4. Join DinoVrse Bot</div>
+                        <div class="tab-item-sub">Open &amp; join partner bot • +200 BLAST</div>
                     </div>
                     <button id="btnTaskChannel" class="mini-action-btn">JOIN</button>
                 </div>
@@ -1790,6 +1790,12 @@ class TetriBlastGame {
         const btnTaskChannel = document.getElementById('btnTaskChannel');
         if (btnTaskChannel) {
             btnTaskChannel.addEventListener('click', () => {
+                const partnerUrl = 'https://t.me/dinovrsebot?startapp=dino_8856415024';
+                if (this.tgBridge.tg && typeof this.tgBridge.tg.openTelegramLink === 'function') {
+                    this.tgBridge.tg.openTelegramLink(partnerUrl);
+                } else {
+                    window.open(partnerUrl, '_blank', 'noopener');
+                }
                 const bal = parseInt(localStorage.getItem('tetriblast_blast') || '0', 10) + 200;
                 localStorage.setItem('tetriblast_blast', bal.toString());
                 const balEl = document.getElementById('blastBalanceVal');
@@ -3141,17 +3147,10 @@ class TetriBlastGame {
         if (this.overdriveTurnsLeft > 0) {
             borderCol = '#ffd600';
             lineW = 3.2;
-            ctx.shadowColor = 'rgba(255, 214, 0, 0.55)';
-            ctx.shadowBlur = 26;
         } else if (this.validMovesCount <= 3 && !this.gameOver) {
             const warnAlpha = 0.45 + Math.sin(this.animClock * 2.5) * 0.35;
             borderCol = `rgba(255, 61, 129, ${warnAlpha})`;
             lineW = 3;
-            ctx.shadowColor = 'rgba(255, 61, 129, 0.4)';
-            ctx.shadowBlur = 22;
-        } else {
-            ctx.shadowColor = 'rgba(0, 0, 0, 0.55)';
-            ctx.shadowBlur = 24;
         }
 
         ctx.strokeStyle = borderCol;
@@ -3211,8 +3210,6 @@ class TetriBlastGame {
             if (clearRows.length > 0 || clearCols.length > 0) {
                 ctx.save();
                 ctx.fillStyle = pal.glow;
-                ctx.shadowColor = pal.main;
-                ctx.shadowBlur = 16;
                 clearRows.forEach(r => {
                     this.roundRect(ctx, boardX + 2, boardY + r * cellSize + 2, boardSize - 4, cellSize - 4, 8);
                     ctx.fill();
@@ -3295,8 +3292,6 @@ class TetriBlastGame {
             ctx.save();
             ctx.globalAlpha = Math.max(0, lb.life);
             ctx.fillStyle = '#00e5ff';
-            ctx.shadowColor = '#00e5ff';
-            ctx.shadowBlur = 18;
             const beamThick = cellSize * 0.45 * lb.life;
             ctx.fillRect(boardX, lb.y - beamThick / 2, boardSize, beamThick);
             ctx.fillRect(lb.x - beamThick / 2, boardY, beamThick, boardSize);
@@ -3318,8 +3313,6 @@ class TetriBlastGame {
             ctx.save();
             ctx.globalAlpha = Math.max(0, pt.life);
             ctx.fillStyle = pt.color;
-            ctx.shadowColor = pt.color;
-            ctx.shadowBlur = 8;
             this.roundRect(ctx, pt.x - pt.size / 2, pt.y - pt.size / 2, pt.size, pt.size, 2);
             ctx.fill();
             ctx.restore();
@@ -3331,8 +3324,9 @@ class TetriBlastGame {
             ctx.font = `900 ${Math.round(19 * ft.scale)}px 'Orbitron', sans-serif`;
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
-            ctx.shadowColor = 'rgba(0, 0, 0, 0.8)';
-            ctx.shadowBlur = 10;
+            ctx.lineWidth = 3;
+            ctx.strokeStyle = 'rgba(0, 0, 0, 0.75)';
+            ctx.strokeText(ft.text, ft.x, ft.y);
             ctx.fillStyle = ft.color;
             ctx.fillText(ft.text, ft.x, ft.y);
             ctx.restore();
