@@ -875,7 +875,7 @@
         <div class="modal-card">
             <div class="modal-title">REFER & EARN</div>
             <p class="modal-sub">Invite friends to play! Both get +1 Free Reroll &amp; +250 BLAST.<br>Your Referrals: <strong id="referCountVal" style="color:var(--accent-cyan);">0 / 5</strong></p>
-            <div id="refLinkBox" class="ref-link-box">https://t.me/YourBot?startapp=ref_player</div>
+            <div id="refLinkBox" class="ref-link-box">https://t.me/tetriblastbot?startapp=ref_player</div>
             <button id="btnCopyRef" class="play-btn">COPY INVITE LINK</button>
             <button id="btnShareRef" class="share-btn">SEND IN TELEGRAM 🚀</button>
             <button class="secondary-btn" data-close-modal="referModal">BACK TO GAME</button>
@@ -991,7 +991,7 @@ class TelegramMiniAppBridge {
             localStorage.setItem('tetriblast_local_id', id);
             return id;
         })();
-        const baseBotUrl = 'https://t.me/YourBot'; // Replace YourBot with your @BotFather username
+        const baseBotUrl = 'https://t.me/tetriblastbot';
         return `${baseBotUrl}?startapp=ref_${userId}`;
     }
 
