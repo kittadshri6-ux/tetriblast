@@ -8,6 +8,8 @@
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
     <!-- TON Connect UI SDK for real Telegram Wallet / Tonkeeper DeFi connection -->
     <script src="https://unpkg.com/@tonconnect/ui@latest/dist/tonconnect-ui.min.js"></script>
+    <!-- Monetag Telegram Mini App SDK (replace 1234567 with your real Zone ID) -->
+    <script src="//libtl.com/sdk.js" data-zone="1234567" data-sdk="show_1234567"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Orbitron:wght@700;900&display=swap" rel="stylesheet">
@@ -722,6 +724,7 @@
                 <button id="btnGameMode" class="chip-select" title="Switch Game Mode">MODE: CLASSIC</button>
                 <button id="btnTheme" class="chip-select" title="Switch Visual Theme">THEME: NEON</button>
             </div>
+            <div style="font-size:0.58rem;color:var(--accent-gold);margin-top:2px;letter-spacing:0.3px;">🍎 Coming Soon on App Store</div>
         </div>
 
         <div class="score-cluster">
@@ -743,6 +746,9 @@
         </div>
 
         <div class="hud-actions">
+            <button id="btnCoffeeTop" class="icon-btn" title="Buy Me a Coffee ☕" aria-label="Buy Me a Coffee" style="border-color:rgba(255,202,40,0.5);">
+                <span style="font-size:0.95rem;">☕</span>
+            </button>
             <button id="btnWallet" class="icon-btn" title="Trust Wallet / Web3" aria-label="Wallet">
                 <svg viewBox="0 0 24 24"><path d="M21 7H3c-1.1 0-2 .9-2 2v9c0 1.1.9 2 2 2h18c1.1 0 2-.9 2-2V9c0-1.1-.9-2-2-2zm0 11H3V9h18v9zm-3-5.5c-.83 0-1.5.67-1.5 1.5s.67 1.5 1.5 1.5 1.5-.67 1.5-1.5-.67-1.5-1.5-1.5zM4 5h15V3H4c-1.1 0-2 .9-2 2v1h2V5z"/></svg>
             </button>
@@ -912,10 +918,29 @@
                 Withdrawal Rules: Connected Wallet • Min 100,000 BLAST • Min 5 Referrals
             </div>
             <button id="btnConnectTelegramWallet" class="play-btn">CONNECT TELEGRAM WALLET (TON)</button>
+            <button id="btnDepositModalOpen" class="share-btn" style="background:linear-gradient(135deg,#00e676 0%,#00b0ff 100%);color:#081021;">DEPOSIT FUNDS ($)</button>
             <button id="btnBuyStarsBoost" class="share-btn">BUY +5 REROLLS (10 STARS ⭐)</button>
+            <button id="btnCoffeeWallet" class="secondary-btn" style="border-color:rgba(255,202,40,0.45);color:var(--accent-gold);">☕ BUY ME A COFFEE (25 STARS)</button>
             <button id="btnConnectInjected" class="secondary-btn">CONNECT TRUST WALLET (EVM)</button>
             <button id="btnRequestWithdraw" class="secondary-btn">REQUEST WITHDRAWAL (100,000 BLAST + 5 REFS)</button>
             <button id="btnCloseWallet" class="secondary-btn">BACK TO GAME</button>
+        </div>
+    </div>
+
+    <!-- Deposit Modal -->
+    <div id="depositModal" class="modal-backdrop hidden" style="z-index:42;">
+        <div class="modal-card">
+            <div class="modal-title" style="font-size:1.25rem;">DEPOSIT</div>
+            <p class="modal-sub">Select an amount to deposit for gas fees or in-game boosts.</p>
+            <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:12px;">
+                <button class="chip-select deposit-preset" data-usd="0.68" style="padding:10px 6px;font-size:0.78rem;">$0.68</button>
+                <button class="chip-select deposit-preset" data-usd="2" style="padding:10px 6px;font-size:0.78rem;">$2.00</button>
+                <button class="chip-select deposit-preset" data-usd="5" style="padding:10px 6px;font-size:0.78rem;">$5.00</button>
+            </div>
+            <input id="depositAmountInput" type="number" min="0.5" step="0.01" value="0.68" placeholder="Amount in USD" style="width:100%;padding:10px 12px;border-radius:12px;border:1px solid var(--panel-border);background:rgba(10,14,30,0.75);color:#fff;font-family:'Orbitron',sans-serif;text-align:center;margin-bottom:12px;">
+            <div id="depositStatusBox" class="wallet-status-box" style="margin-bottom:12px;">Ready to deposit via connected wallet or Telegram Stars.</div>
+            <button id="btnConfirmDeposit" class="play-btn">CONFIRM DEPOSIT</button>
+            <button id="btnCloseDeposit" class="secondary-btn">CANCEL</button>
         </div>
     </div>
 
@@ -1153,6 +1178,87 @@ class TelegramMiniAppBridge {
         const btnConnect = document.getElementById('btnConnectInjected');
         const btnWithdraw = document.getElementById('btnRequestWithdraw');
         const statusBox = document.getElementById('walletStatusBox');
+
+        // Deposit Modal Wiring
+        const depositModal = document.getElementById('depositModal');
+        const btnOpenDeposit = document.getElementById('btnDepositModalOpen');
+        const btnCloseDeposit = document.getElementById('btnCloseDeposit');
+        const btnConfirmDeposit = document.getElementById('btnConfirmDeposit');
+        const depositInput = document.getElementById('depositAmountInput');
+        const depositStatus = document.getElementById('depositStatusBox');
+
+        if (btnOpenDeposit && depositModal) {
+            btnOpenDeposit.addEventListener('click', () => {
+                this.haptic('light');
+                depositModal.classList.remove('hidden');
+            });
+        }
+        if (btnCloseDeposit && depositModal) {
+            btnCloseDeposit.addEventListener('click', () => {
+                depositModal.classList.add('hidden');
+            });
+        }
+        document.querySelectorAll('.deposit-preset').forEach(btn => {
+            btn.addEventListener('click', () => {
+                if (depositInput) depositInput.value = btn.getAttribute('data-usd') || '0.68';
+            });
+        });
+        if (btnConfirmDeposit) {
+            btnConfirmDeposit.addEventListener('click', async () => {
+                this.haptic('medium');
+                const amountUsd = parseFloat(depositInput?.value || '0');
+                if (!amountUsd || amountUsd <= 0) {
+                    if (depositStatus) depositStatus.innerHTML = '❌ Enter a valid amount greater than 0.';
+                    return;
+                }
+                if (depositStatus) depositStatus.innerHTML = '⏳ Processing deposit...';
+                try {
+                    const res = await fetch('https://tetriblast-backend.vercel.app/api/deposit', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            initData: this.tg?.initData || '',
+                            walletAddress: this.connectedAccount || '',
+                            amountUsd
+                        })
+                    });
+                    const data = await res.json();
+                    if (res.ok && data.ok) {
+                        if (depositStatus) depositStatus.innerHTML = `✅ ${data.message}`;
+                    } else {
+                        if (depositStatus) depositStatus.innerHTML = `❌ ${data.error || 'Deposit failed.'}`;
+                    }
+                } catch (_) {
+                    if (depositStatus) depositStatus.innerHTML = '❌ Could not reach backend for deposit.';
+                }
+            });
+        }
+
+        // Buy Me a Coffee Wiring (Header + Wallet modal)
+        const triggerCoffee = async () => {
+            this.haptic('medium');
+            try {
+                const res = await fetch('https://tetriblast-backend.vercel.app/api/create-coffee-invoice', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' }
+                });
+                const data = await res.json();
+                if (res.ok && data.invoiceLink && this.tg && typeof this.tg.openInvoice === 'function') {
+                    this.tg.openInvoice(data.invoiceLink, (status) => {
+                        if (status === 'paid' && window.tetriBlast) {
+                            window.tetriBlast.showComboBanner('THANK YOU! ☕');
+                        }
+                    });
+                    return;
+                }
+            } catch (_) {}
+            window.open('https://buymeacoffee.com', '_blank', 'noopener');
+        };
+
+        const btnCoffeeTop = document.getElementById('btnCoffeeTop');
+        const btnCoffeeWallet = document.getElementById('btnCoffeeWallet');
+        if (btnCoffeeTop) btnCoffeeTop.addEventListener('click', triggerCoffee);
+        if (btnCoffeeWallet) btnCoffeeWallet.addEventListener('click', triggerCoffee);
 
         if (btnOpen && modal) {
             btnOpen.addEventListener('click', () => {
@@ -1791,947 +1897,91 @@ class TetriBlastGame {
         const btnWatchAd = document.getElementById('btnWatchAd');
         if (btnWatchAd) {
             btnWatchAd.addEventListener('click', () => {
-                const bal = parseInt(localStorage.getItem('tetriblast_blast') || '0', 10) + 50;
-                localStorage.setItem('tetriblast_blast', bal.toString());
-                const balEl = document.getElementById('blastBalanceVal');
-                if (balEl) balEl.textContent = bal.toLocaleString();
-                this.rerollsLeft++;
-                this.updateRerollUI();
-                this.audio.pickup();
-                this.showComboBanner('+1 REROLL!');
+                const grantAdReward = () => {
+                    const bal = parseInt(localStorage.getItem('tetriblast_blast') || '0', 10) + 50;
+                    localStorage.setItem('tetriblast_blast', bal.toString());
+                    const balEl = document.getElementById('blastBalanceVal');
+                    if (balEl) balEl.textContent = bal.toLocaleString();
+                    this.rerollsLeft++;
+                    this.updateRerollUI();
+                    this.audio.pickup();
+                    this.showComboBanner('+1 REROLL!');
+                };
+
+                // Replace show_1234567 with your exact Monetag data-sdk function name
+                if (typeof window.show_1234567 === 'function') {
+                    btnWatchAd.disabled = true;
+                    btnWatchAd.textContent = 'LOADING...';
+                    window.show_1234567().then(() => {
+                        grantAdReward();
+                    }).catch(() => {
+                        this.showComboBanner('AD CLOSED');
+                    }).finally(() => {
+                        btnWatchAd.disabled = false;
+                        btnWatchAd.textContent = 'WATCH';
+                    });
+                } else {
+                    // Fallback if testing locally or ad-blocker is active
+                    grantAdReward();
+                }
             });
         }
 
         const btnTaskChannel = document.getElementById('btnTaskChannel');
         if (btnTaskChannel) {
-            btnTaskChannel.addEventListener('click', () => {
-                const partnerUrl = 'https://t.me/dinovrsebot?startapp=dino_8856415024';
-                if (this.tgBridge.tg && typeof this.tgBridge.tg.openTelegramLink === 'function') {
-                    this.tgBridge.tg.openTelegramLink(partnerUrl);
-                } else {
-                    window.open(partnerUrl, '_blank', 'noopener');
-                }
-                const bal = parseInt(localStorage.getItem('tetriblast_blast') || '0', 10) + 200;
-                localStorage.setItem('tetriblast_blast', bal.toString());
-                const balEl = document.getElementById('blastBalanceVal');
-                if (balEl) balEl.textContent = bal.toLocaleString();
+            const taskKey = 'tetriblast_task_dinovrse';
+            if (localStorage.getItem(taskKey)) {
                 btnTaskChannel.disabled = true;
                 btnTaskChannel.textContent = 'DONE';
-                this.audio.overdriveFanfare();
+            }
+            btnTaskChannel.addEventListener('click', () => {
+                const url = 'https://t.me/dinovrsebot?startapp=dino_8856415024';
+                if (this.tgBridge.tg && typeof this.tgBridge.tg.openTelegramLink === 'function') {
+                    this.tgBridge.tg.openTelegramLink(url);
+                } else {
+                    window.open(url, '_blank', 'noopener');
+                }
+                if (!localStorage.getItem(taskKey)) {
+                    localStorage.setItem(taskKey, '1');
+                    const bal = parseInt(localStorage.getItem('tetriblast_blast') || '0', 10) + 200;
+                    localStorage.setItem('tetriblast_blast', bal.toString());
+                    const balEl = document.getElementById('blastBalanceVal');
+                    if (balEl) balEl.textContent = bal.toLocaleString();
+                    btnTaskChannel.disabled = true;
+                    btnTaskChannel.textContent = 'DONE';
+                    this.showComboBanner('+200 BLAST!');
+                    this.audio.overdriveFanfare();
+                }
             });
         }
 
         const btnTaskInvite = document.getElementById('btnTaskInvite');
         if (btnTaskInvite) {
             btnTaskInvite.addEventListener('click', () => {
-                const bal = parseInt(localStorage.getItem('tetriblast_blast') || '0', 10) + 250;
-                localStorage.setItem('tetriblast_blast', bal.toString());
-                const balEl = document.getElementById('blastBalanceVal');
-                if (balEl) balEl.textContent = bal.toLocaleString();
-                btnTaskInvite.disabled = true;
-                btnTaskInvite.textContent = 'SHARED';
-                this.tgBridge.shareScore(this.score, this.bestScore);
+                const refLink = this.tgBridge.getReferralLink();
+                const text = '🔥 Play TETRIBLAST with me on Telegram and get +1 Free Reroll & +250 BLAST!';
+                const shareUrl = `https://t.me/share/url?url=${encodeURIComponent(refLink)}&text=${encodeURIComponent(text)}`;
+                if (this.tgBridge.tg && typeof this.tgBridge.tg.openTelegramLink === 'function') {
+                    this.tgBridge.tg.openTelegramLink(shareUrl);
+                } else {
+                    window.open(shareUrl, '_blank', 'noopener');
+                }
+                this.showComboBanner('INVITE SENT!');
             });
         }
-    }
 
-    updateSoundUI() {
-        document.getElementById('iconSoundOn').style.display = this.audio.muted ? 'none' : 'block';
-        document.getElementById('iconSoundOff').style.display = this.audio.muted ? 'block' : 'none';
-    }
-
-    toggleGravityMode() {
-        this.gravityMode = !this.gravityMode;
-        const btn = document.getElementById('btnGravityToggle');
-        const label = document.getElementById('gravityBtnLabel');
-
-        if (this.gravityMode) {
-            btn.classList.add('gravity-active');
-            label.textContent = 'GRAVITY: ON';
-            this.audio.rotate();
-            this.applyTetrisGravity();
-            this.checkAndClearLines();
-            this.evaluateBoardState();
-        } else {
-            btn.classList.remove('gravity-active');
-            label.textContent = 'GRAVITY: OFF';
-            this.audio.pickup();
-        }
-    }
-
-    saveUndoSnapshot() {
-        this.undoSnapshot = {
-            grid: this.grid.map(row => row.map(c => c ? { ...c } : null)),
-            tray: this.tray.map(p => p ? { ...p, matrix: p.matrix.map(r => [...r]) } : null),
-            score: this.score,
-            streak: this.streak,
-            linesCleared: this.linesCleared
-        };
-        this.updateUndoUI();
-    }
-
-    useUndo() {
-        if (this.gameOver || !this.undoSnapshot || this.undosLeft <= 0) return;
-        this.undosLeft--;
-        this.grid = this.undoSnapshot.grid;
-        this.tray = this.undoSnapshot.tray;
-        this.score = this.undoSnapshot.score;
-        this.displayedScore = this.score;
-        this.streak = this.undoSnapshot.streak;
-        this.linesCleared = this.undoSnapshot.linesCleared;
-        this.undoSnapshot = null;
-        this.tray.forEach((p, idx) => {
-            if (p) this.snapPieceBackToTray(idx);
-        });
-        this.audio.holdSwap();
-        this.updateHUD();
-        this.updateStreakUI();
-        this.updateUndoUI();
-        this.evaluateBoardState();
-    }
-
-    updateUndoUI() {
-        const btn = document.getElementById('btnUndo');
-        const label = document.getElementById('undoLabel');
-        if (!btn || !label) return;
-        label.textContent = `UNDO (${this.undosLeft})`;
-        btn.disabled = this.undosLeft <= 0 || !this.undoSnapshot;
+        this.updateOverdriveUI();
     }
 
     showComboBanner(text) {
-        const el = document.getElementById('comboBanner');
-        if (!el) return;
-        el.textContent = text;
-        el.classList.add('show');
-        clearTimeout(this._bannerTimer);
-        this._bannerTimer = setTimeout(() => el.classList.remove('show'), 1100);
-    }
-
-    resize() {
-        const container = document.getElementById('stageContainer');
-        const rect = container.getBoundingClientRect();
-        const isMobile = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
-        const dpr = Math.min(window.devicePixelRatio || 1, isMobile ? 1.5 : 2);
-
-        this.canvas.width = rect.width * dpr;
-        this.canvas.height = rect.height * dpr;
-        this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-
-        const w = rect.width;
-        const h = rect.height;
-
-        const maxBoardH = h * 0.69;
-        const maxBoardW = w - 12;
-        const boardSize = Math.floor(Math.min(maxBoardW, maxBoardH));
-        const cellSize = boardSize / this.GRID_SIZE;
-        const boardX = (w - boardSize) / 2;
-        const boardY = Math.max(4, (maxBoardH - boardSize) / 2 + 2);
-
-        const trayY = boardY + boardSize + 12;
-        const trayHeight = Math.max(92, h - trayY - 4);
-
-        const dockLeft = boardX - 6;
-        const dockWidth = boardSize + 12;
-        const holdW = Math.floor(dockWidth * 0.22);
-        const holdRect = { x: dockLeft, y: trayY, w: holdW, h: trayHeight };
-
-        const piecesAreaX = dockLeft + holdW + 6;
-        const piecesAreaW = dockWidth - holdW - 6;
-        const slotW = piecesAreaW / 3;
-
-        this.layout = {
-            width: w,
-            height: h,
-            boardX,
-            boardY,
-            boardSize,
-            cellSize,
-            trayY,
-            trayHeight,
-            holdRect,
-            slotCenters: [
-                { x: piecesAreaX + slotW * 0.5, y: trayY + trayHeight * 0.5 },
-                { x: piecesAreaX + slotW * 1.5, y: trayY + trayHeight * 0.5 },
-                { x: piecesAreaX + slotW * 2.5, y: trayY + trayHeight * 0.5 }
-            ]
-        };
-
-        this.tray.forEach((piece, idx) => {
-            if (piece && this.draggingIndex !== idx) {
-                piece.targetX = this.layout.slotCenters[idx].x;
-                piece.targetY = this.layout.slotCenters[idx].y;
-                piece.x = piece.targetX;
-                piece.y = piece.targetY;
-            }
-        });
-    }
-
-    startNewGame() {
-        this.grid = this.createEmptyGrid();
-        this.cellVisuals = this.createEmptyCellVisuals();
-        this.score = 0;
-        this.displayedScore = 0;
-        this.linesCleared = 0;
-        this.streak = 0;
-        this.maxStreak = 0;
-        this.gameOver = false;
-        this.draggingIndex = -1;
-        this.hoverPreview = null;
-        this.hintPlacement = null;
-        this.idleTimeMs = 0;
-
-        this.overdriveCharge = 0;
-        this.overdriveTurnsLeft = 0;
-        this.holdPiece = null;
-        this.holdUsedThisTurn = false;
-        this.rerollsLeft = 2 + (this.tgBridge.dailyBonus ? 1 : 0) + (this.tgBridge.referralBonus ? 1 : 0);
-        this.nextRerollScoreMilestone = 1000;
-        this.undoSnapshot = null;
-        this.undosLeft = 1;
-        this.blitzTimeRemaining = 90;
-
-        const timerCard = document.getElementById('timerCard');
-        timerCard.style.display = (this.getCurrentMode() === 'BLITZ 90s') ? 'block' : 'none';
-
-        this.particles = [];
-        this.shockwaves = [];
-        this.laserBeams = [];
-        this.floatingTexts = [];
-
-        document.getElementById('gameOverModal').classList.add('hidden');
-        this.updateHUD();
-        this.updateOverdriveUI();
-        this.updateStreakUI();
-        this.updateRerollUI();
-        this.updateUndoUI();
-        this.spawnTrayBatch(true);
-    }
-
-    createPieceFromTemplate(tpl, slotIndex, isInitial = false) {
-        let mat = tpl.matrix.map(row => [...row]);
-        const rots = Math.floor(Math.random() * 4);
-        for (let k = 0; k < rots; k++) mat = rotateMatrixCW(mat);
-
-        const isBomb = tpl.id === 'BOMB';
-        let laserCell = null;
-        if (!isBomb && Math.random() < 0.16) {
-            const activeCoords = [];
-            for (let r = 0; r < mat.length; r++) {
-                for (let c = 0; c < mat[r].length; c++) {
-                    if (mat[r][c]) activeCoords.push({ r, c });
-                }
-            }
-            if (activeCoords.length > 0) {
-                laserCell = activeCoords[Math.floor(Math.random() * activeCoords.length)];
-            }
-        }
-
-        const slot = this.layout.slotCenters[slotIndex] || { x: 150, y: 450 };
-        const isGoldOverdrive = this.overdriveTurnsLeft > 0;
-
-        return {
-            id: tpl.id,
-            color: isBomb ? 'bomb' : (isGoldOverdrive ? 'gold' : tpl.color),
-            matrix: mat,
-            isBomb,
-            laserCell,
-            isOverdrivePiece: isGoldOverdrive,
-            slotIndex,
-            x: slot.x,
-            y: slot.y + (isInitial ? 36 : 60),
-            targetX: slot.x,
-            targetY: slot.y,
-            scale: 0.1,
-            targetScale: 0.52
-        };
-    }
-
-    pickWeightedShape() {
-        const filledCount = this.grid.flat().filter(Boolean).length;
-        if (filledCount >= 32 && Math.random() < 0.12) {
-            return {
-                id: 'BOMB',
-                color: 'bomb',
-                matrix: Math.random() < 0.5 ? [[1]] : [[1,1],[1,1]]
-            };
-        }
-
-        const totalWeight = SHAPE_TEMPLATES.reduce((sum, s) => sum + s.weight, 0);
-        let r = Math.random() * totalWeight;
-        for (const tpl of SHAPE_TEMPLATES) {
-            r -= tpl.weight;
-            if (r <= 0) return tpl;
-        }
-        return SHAPE_TEMPLATES[0];
-    }
-
-    spawnTrayBatch(isInitial = false) {
-        if (this.overdriveTurnsLeft > 0) {
-            this.overdriveTurnsLeft--;
-            this.updateOverdriveUI();
-        }
-
-        for (let i = 0; i < 3; i++) {
-            const tpl = this.pickWeightedShape();
-            this.tray[i] = this.createPieceFromTemplate(tpl, i, isInitial);
-        }
-        this.holdUsedThisTurn = false;
-        this.evaluateBoardState();
-    }
-
-    useReroll() {
-        if (this.gameOver || this.rerollsLeft <= 0 || this.draggingIndex !== -1) return;
-        this.rerollsLeft--;
-        this.updateRerollUI();
-        this.audio.overdriveFanfare();
-        this.tgBridge.haptic('medium');
-        this.idleTimeMs = 0;
-        this.hintPlacement = null;
-
-        for (let i = 0; i < 3; i++) {
-            if (this.tray[i] !== null) {
-                const tpl = this.pickWeightedShape();
-                this.tray[i] = this.createPieceFromTemplate(tpl, i, false);
-            }
-        }
-        this.evaluateBoardState();
-    }
-
-    swapWithHold(trayIndex) {
-        if (this.gameOver || this.holdUsedThisTurn) {
-            this.audio.invalidDrop();
-            return;
-        }
-        const incoming = this.tray[trayIndex];
-        if (!incoming) return;
-
-        this.audio.holdSwap();
-        this.tgBridge.haptic('light');
-        this.holdUsedThisTurn = true;
-        this.idleTimeMs = 0;
-        this.hintPlacement = null;
-
-        if (this.holdPiece === null) {
-            this.holdPiece = incoming;
-            this.tray[trayIndex] = null;
-            if (this.tray.every(p => p === null)) {
-                this.spawnTrayBatch(false);
-            }
-        } else {
-            const previouslyHeld = this.holdPiece;
-            this.holdPiece = incoming;
-            previouslyHeld.slotIndex = trayIndex;
-            previouslyHeld.targetX = this.layout.slotCenters[trayIndex].x;
-            previouslyHeld.targetY = this.layout.slotCenters[trayIndex].y;
-            previouslyHeld.x = this.layout.holdRect.x + this.layout.holdRect.w / 2;
-            previouslyHeld.y = this.layout.holdRect.y + this.layout.holdRect.h / 2;
-            previouslyHeld.scale = 0.35;
-            previouslyHeld.targetScale = 0.52;
-            this.tray[trayIndex] = previouslyHeld;
-        }
-
-        this.evaluateBoardState();
-    }
-
-    rotatePieceAt(index) {
-        const piece = this.tray[index];
-        if (!piece || this.gameOver) return;
-        const oldRows = piece.matrix.length;
-        piece.matrix = rotateMatrixCW(piece.matrix);
-        if (piece.laserCell) {
-            piece.laserCell = {
-                r: piece.laserCell.c,
-                c: oldRows - 1 - piece.laserCell.r
-            };
-        }
-        piece.scale = 0.68;
-        this.audio.rotate();
-        this.tgBridge.haptic('light');
-        this.idleTimeMs = 0;
-        this.hintPlacement = null;
-        this.evaluateBoardState();
-    }
-
-    rotateAvailableTrayPieces() {
-        if (this.gameOver) return;
-        let rotatedAny = false;
-        for (let i = 0; i < 3; i++) {
-            if (this.tray[i] && i !== this.draggingIndex) {
-                const oldRows = this.tray[i].matrix.length;
-                this.tray[i].matrix = rotateMatrixCW(this.tray[i].matrix);
-                if (this.tray[i].laserCell) {
-                    this.tray[i].laserCell = {
-                        r: this.tray[i].laserCell.c,
-                        c: oldRows - 1 - this.tray[i].laserCell.r
-                    };
-                }
-                this.tray[i].scale = 0.68;
-                rotatedAny = true;
-            }
-        }
-        if (rotatedAny) {
-            this.audio.rotate();
-            this.tgBridge.haptic('light');
-            this.idleTimeMs = 0;
-            this.hintPlacement = null;
-            this.evaluateBoardState();
-        }
-    }
-
-    getCanvasCoords(e) {
-        const rect = this.canvas.getBoundingClientRect();
-        return {
-            x: e.clientX - rect.left,
-            y: e.clientY - rect.top
-        };
-    }
-
-    bindPointerEvents() {
-        const opts = { passive: false };
-        this.canvas.addEventListener('touchstart', (e) => e.preventDefault(), opts);
-        this.canvas.addEventListener('touchmove', (e) => e.preventDefault(), opts);
-
-        this.canvas.addEventListener('pointerdown', (e) => {
-            if (this.gameOver) return;
-            e.preventDefault();
-            this.audio.init();
-            this.idleTimeMs = 0;
-            this.hintPlacement = null;
-
-            const pos = this.getCanvasCoords(e);
-            this.pointerDownPos = pos;
-            this.pointerCurrentPos = pos;
-            this.dragMoved = false;
-
-            const { holdRect, trayY, slotCenters } = this.layout;
-            if (pos.y >= trayY - 24) {
-                if (pos.x <= holdRect.x + holdRect.w + 6) {
-                    const firstAvailable = this.tray.findIndex(p => p !== null);
-                    if (firstAvailable !== -1) this.swapWithHold(firstAvailable);
-                    return;
-                }
-
-                let bestSlot = -1;
-                let bestDist = Infinity;
-                slotCenters.forEach((sc, idx) => {
-                    const d = Math.abs(pos.x - sc.x);
-                    if (d < bestDist) {
-                        bestDist = d;
-                        bestSlot = idx;
-                    }
-                });
-
-                if (bestSlot !== -1 && this.tray[bestSlot]) {
-                    this.draggingIndex = bestSlot;
-                    this.lastHoverCell = { r: -1, c: -1 };
-                    try { this.canvas.setPointerCapture(e.pointerId); } catch (_) {}
-                    this.audio.pickup();
-                    this.tgBridge.haptic('light');
-                    this.updateDragTarget(pos, e.pointerType);
-                }
-            }
-        });
-
-        this.canvas.addEventListener('pointermove', (e) => {
-            if (this.draggingIndex === -1) return;
-            e.preventDefault();
-            this.idleTimeMs = 0;
-            const pos = this.getCanvasCoords(e);
-            this.pointerCurrentPos = pos;
-
-            const dist = Math.hypot(pos.x - this.pointerDownPos.x, pos.y - this.pointerDownPos.y);
-            if (dist > 12) this.dragMoved = true;
-
-            this.updateDragTarget(pos, e.pointerType);
-        });
-
-        const endDrag = (e) => {
-            if (this.draggingIndex === -1) return;
-            const idx = this.draggingIndex;
-            const piece = this.tray[idx];
-            const pos = this.pointerCurrentPos || this.pointerDownPos;
-
-            const { holdRect } = this.layout;
-            const droppedInHold = pos &&
-                pos.x >= holdRect.x - 14 && pos.x <= holdRect.x + holdRect.w + 14 &&
-                pos.y >= holdRect.y - 14 && pos.y <= holdRect.y + holdRect.h + 14;
-
-            if (!this.dragMoved) {
-                this.rotatePieceAt(idx);
-                this.snapPieceBackToTray(idx);
-            } else if (droppedInHold) {
-                this.snapPieceBackToTray(idx);
-                this.swapWithHold(idx);
-            } else if (this.hoverPreview && piece) {
-                this.placePieceOnBoard(idx, this.hoverPreview.r, this.hoverPreview.c);
-            } else if (piece) {
-                this.audio.invalidDrop();
-                this.snapPieceBackToTray(idx);
-            }
-
-            this.draggingIndex = -1;
-            this.hoverPreview = null;
-            try {
-                if (e && e.pointerId !== undefined && this.canvas.hasPointerCapture(e.pointerId)) {
-                    this.canvas.releasePointerCapture(e.pointerId);
-                }
-            } catch (_) {}
-        };
-
-        this.canvas.addEventListener('pointerup', endDrag);
-        this.canvas.addEventListener('pointercancel', endDrag);
-    }
-
-    bindKeyboardEvents() {
-        window.addEventListener('keydown', (e) => {
-            this.idleTimeMs = 0;
-            if (e.code === 'KeyR' || e.code === 'Space') {
-                e.preventDefault();
-                if (this.draggingIndex !== -1) {
-                    this.rotatePieceAt(this.draggingIndex);
-                    if (this.pointerCurrentPos) this.updateDragTarget(this.pointerCurrentPos, 'mouse');
-                } else {
-                    this.rotateAvailableTrayPieces();
-                }
-            } else if (e.code === 'KeyC' || e.code === 'ShiftLeft') {
-                const idx = this.draggingIndex !== -1 ? this.draggingIndex : this.tray.findIndex(p => p !== null);
-                if (idx !== -1) {
-                    if (this.draggingIndex !== -1) {
-                        this.draggingIndex = -1;
-                        this.hoverPreview = null;
-                    }
-                    this.swapWithHold(idx);
-                }
-            } else if (e.code === 'KeyG') {
-                this.toggleGravityMode();
-            } else if (e.code === 'KeyM') {
-                this.audio.toggleMute();
-                this.updateSoundUI();
-            }
-        });
-    }
-
-    snapPieceBackToTray(idx) {
-        const piece = this.tray[idx];
-        if (!piece) return;
-        piece.targetX = this.layout.slotCenters[idx].x;
-        piece.targetY = this.layout.slotCenters[idx].y;
-        piece.targetScale = 0.52;
-    }
-
-    updateDragTarget(pos, pointerType) {
-        const piece = this.tray[this.draggingIndex];
-        if (!piece) return;
-
-        const liftY = pointerType === 'touch' ? this.layout.cellSize * 1.85 : this.layout.cellSize * 0.75;
-        piece.targetX = pos.x;
-        piece.targetY = pos.y - liftY;
-        piece.targetScale = 0.96;
-
-        const rows = piece.matrix.length;
-        const cols = piece.matrix[0].length;
-        const topLeftX = piece.targetX - (cols * this.layout.cellSize) / 2;
-        const topLeftY = piece.targetY - (rows * this.layout.cellSize) / 2;
-
-        const gridC = Math.round((topLeftX - this.layout.boardX) / this.layout.cellSize);
-        const gridR = Math.round((topLeftY - this.layout.boardY) / this.layout.cellSize);
-
-        if (this.canPlace(piece.matrix, gridR, gridC)) {
-            if (this.lastHoverCell.r !== gridR || this.lastHoverCell.c !== gridC) {
-                this.audio.snapTick();
-                this.lastHoverCell = { r: gridR, c: gridC };
-            }
-            const clearInfo = this.simulateClears(piece, gridR, gridC);
-            this.hoverPreview = {
-                r: gridR,
-                c: gridC,
-                clearRows: clearInfo.rows,
-                clearCols: clearInfo.cols,
-                bombCells: clearInfo.bombCells,
-                colorKey: piece.color
-            };
-        } else {
-            this.lastHoverCell = { r: -1, c: -1 };
-            this.hoverPreview = null;
-        }
-    }
-
-    canPlace(matrix, startR, startC) {
-        for (let r = 0; r < matrix.length; r++) {
-            for (let c = 0; c < matrix[r].length; c++) {
-                if (!matrix[r][c]) continue;
-                const br = startR + r;
-                const bc = startC + c;
-                if (br < 0 || br >= this.GRID_SIZE || bc < 0 || bc >= this.GRID_SIZE) return false;
-                if (this.grid[br][bc] !== null) return false;
-            }
-        }
-        return true;
-    }
-
-    simulateClears(piece, startR, startC) {
-        if (piece.isBomb) {
-            const bombCells = [];
-            const minR = Math.max(0, startR - 1);
-            const maxR = Math.min(this.GRID_SIZE - 1, startR + piece.matrix.length);
-            const minC = Math.max(0, startC - 1);
-            const maxC = Math.min(this.GRID_SIZE - 1, startC + piece.matrix[0].length);
-            for (let r = minR; r <= maxR; r++) {
-                for (let c = minC; c <= maxC; c++) {
-                    bombCells.push({ r, c });
-                }
-            }
-            return { rows: [], cols: [], bombCells };
-        }
-
-        const temp = this.grid.map(row => [...row]);
-        for (let r = 0; r < piece.matrix.length; r++) {
-            for (let c = 0; c < piece.matrix[r].length; c++) {
-                if (piece.matrix[r][c]) {
-                    temp[startR + r][startC + c] = { color: piece.color, special: 'none' };
-                }
-            }
-        }
-
-        const rows = [];
-        const cols = [];
-        for (let r = 0; r < this.GRID_SIZE; r++) {
-            if (temp[r].every(cell => cell !== null)) rows.push(r);
-        }
-        for (let c = 0; c < this.GRID_SIZE; c++) {
-            let full = true;
-            for (let r = 0; r < this.GRID_SIZE; r++) {
-                if (temp[r][c] === null) { full = false; break; }
-            }
-            if (full) cols.push(c);
-        }
-
-        return { rows, cols, bombCells: [] };
-    }
-
-    placePieceOnBoard(trayIndex, startR, startC) {
-        const piece = this.tray[trayIndex];
-        if (!piece) return;
-
-        this.saveUndoSnapshot();
-        this.tray[trayIndex] = null;
-        this.idleTimeMs = 0;
-        this.hintPlacement = null;
-
-        if (piece.isBomb) {
-            this.detonateBomb(piece, startR, startC);
-            if (this.tray.every(slot => slot === null)) this.spawnTrayBatch(false);
-            else this.evaluateBoardState();
-            return;
-        }
-
-        let placedCells = 0;
-        for (let r = 0; r < piece.matrix.length; r++) {
-            for (let c = 0; c < piece.matrix[r].length; c++) {
-                if (!piece.matrix[r][c]) continue;
-                const br = startR + r;
-                const bc = startC + c;
-                const isLaser = piece.laserCell && piece.laserCell.r === r && piece.laserCell.c === c;
-                this.grid[br][bc] = {
-                    color: piece.color,
-                    special: isLaser ? 'laser' : 'none'
-                };
-                this.cellVisuals[br][bc].scale = 1.25;
-                this.cellVisuals[br][bc].flash = 0.7;
-                placedCells++;
-            }
-        }
-
-        this.audio.placeBlock();
-        this.tgBridge.haptic('light');
-        const mult = piece.isOverdrivePiece ? 2 : 1;
-        this.addScore(placedCells * 10 * mult);
-
-        if (this.gravityMode) {
-            this.applyTetrisGravity();
-        }
-
-        const clearedCount = this.checkAndClearLines(mult);
-
-        if (clearedCount === 0) {
-            this.streak = 0;
-            this.updateStreakUI();
-            this.maybeSpawnMultiplierGem();
-        }
-
-        if (this.tray.every(slot => slot === null)) {
-            this.spawnTrayBatch(false);
-        } else {
-            this.evaluateBoardState();
-        }
-    }
-
-    detonateBomb(piece, startR, startC) {
-        const minR = Math.max(0, startR - 1);
-        const maxR = Math.min(this.GRID_SIZE - 1, startR + piece.matrix.length);
-        const minC = Math.max(0, startC - 1);
-        const maxC = Math.min(this.GRID_SIZE - 1, startC + piece.matrix[0].length);
-
-        let blastedCount = 0;
-        const centerX = this.layout.boardX + ((minC + maxC + 1) / 2) * this.layout.cellSize;
-        const centerY = this.layout.boardY + ((minR + maxR + 1) / 2) * this.layout.cellSize;
-
-        for (let r = minR; r <= maxR; r++) {
-            for (let c = minC; c <= maxC; c++) {
-                if (this.grid[r][c] !== null) {
-                    this.spawnTileParticles(r, c, this.grid[r][c].color, 8);
-                    this.grid[r][c] = null;
-                    blastedCount++;
-                } else {
-                    this.spawnTileParticles(r, c, 'bomb', 3);
-                }
-            }
-        }
-
-        this.audio.bombExplosion();
-        this.tgBridge.haptic('heavy');
-        this.triggerShake(14);
-        this.shockwaves.push({
-            x: centerX,
-            y: centerY,
-            radius: 12,
-            maxRadius: this.layout.cellSize * 3.2,
-            alpha: 0.95,
-            color: '#ff5722'
-        });
-
-        const earned = 120 + blastedCount * 35;
-        this.addScore(earned);
-        this.chargeOverdrive(18);
-
-        this.floatingTexts.push({
-            text: `BOMB BLAST! +${earned}`,
-            x: centerX,
-            y: centerY,
-            vy: -1.6,
-            life: 1,
-            scale: 1.22,
-            color: '#ff8a65'
-        });
-
-        if (this.gravityMode) {
-            this.applyTetrisGravity();
-            this.checkAndClearLines();
-        }
-    }
-
-    maybeSpawnMultiplierGem() {
-        const candidates = [];
-        for (let r = 0; r < this.GRID_SIZE; r++) {
-            for (let c = 0; c < this.GRID_SIZE; c++) {
-                if (this.grid[r][c] && this.grid[r][c].special === 'none') {
-                    candidates.push({ r, c });
-                }
-            }
-        }
-        if (candidates.length >= 6 && Math.random() < 0.24) {
-            const pick = candidates[Math.floor(Math.random() * candidates.length)];
-            this.grid[pick.r][pick.c].special = 'gem2x';
-            this.cellVisuals[pick.r][pick.c].scale = 1.3;
-        }
-    }
-
-    applyTetrisGravity() {
-        let anyFell = false;
-        for (let c = 0; c < this.GRID_SIZE; c++) {
-            let writeRow = this.GRID_SIZE - 1;
-            for (let r = this.GRID_SIZE - 1; r >= 0; r--) {
-                if (this.grid[r][c] !== null) {
-                    const cellObj = this.grid[r][c];
-                    if (r !== writeRow) {
-                        const dropDist = (writeRow - r) * this.layout.cellSize;
-                        this.grid[writeRow][c] = cellObj;
-                        this.grid[r][c] = null;
-                        this.cellVisuals[writeRow][c].offsetY = -dropDist;
-                        anyFell = true;
-                    }
-                    writeRow--;
-                }
-            }
-        }
-        if (anyFell) this.audio.gravityDrop();
-    }
-
-    checkAndClearLines(baseMultiplier = 1) {
-        const fullRows = new Set();
-        const fullCols = new Set();
-
-        for (let r = 0; r < this.GRID_SIZE; r++) {
-            if (this.grid[r].every(cell => cell !== null)) fullRows.add(r);
-        }
-        for (let c = 0; c < this.GRID_SIZE; c++) {
-            let full = true;
-            for (let r = 0; r < this.GRID_SIZE; r++) {
-                if (this.grid[r][c] === null) { full = false; break; }
-            }
-            if (full) fullCols.add(c);
-        }
-
-        if (fullRows.size === 0 && fullCols.size === 0) return 0;
-
-        let triggeredLaser = false;
-        const scanQueue = [];
-        fullRows.forEach(r => { for (let c = 0; c < this.GRID_SIZE; c++) scanQueue.push({ r, c }); });
-        fullCols.forEach(c => { for (let r = 0; r < this.GRID_SIZE; r++) scanQueue.push({ r, c }); });
-
-        const visitedLasers = new Set();
-        while (scanQueue.length > 0) {
-            const { r, c } = scanQueue.pop();
-            const key = `${r},${c}`;
-            if (visitedLasers.has(key)) continue;
-            visitedLasers.add(key);
-
-            const cell = this.grid[r][c];
-            if (cell && cell.special === 'laser') {
-                triggeredLaser = true;
-                fullRows.add(r);
-                fullCols.add(c);
-                this.laserBeams.push({
-                    x: this.layout.boardX + (c + 0.5) * this.layout.cellSize,
-                    y: this.layout.boardY + (r + 0.5) * this.layout.cellSize,
-                    life: 1
-                });
-                for (let cc = 0; cc < this.GRID_SIZE; cc++) scanQueue.push({ r, c: cc });
-                for (let rr = 0; rr < this.GRID_SIZE; rr++) scanQueue.push({ r: rr, c });
-            }
-        }
-
-        const totalLines = fullRows.size + fullCols.size;
-        this.streak++;
-        this.maxStreak = Math.max(this.maxStreak, this.streak);
-        this.linesCleared += totalLines;
-        this.updateStreakUI();
-
-        const toClear = new Map();
-        let gemMultiplier = 1;
-
-        fullRows.forEach(r => {
-            for (let c = 0; c < this.GRID_SIZE; c++) {
-                if (this.grid[r][c]) toClear.set(`${r},${c}`, { r, c, cell: this.grid[r][c] });
-            }
-        });
-        fullCols.forEach(c => {
-            for (let r = 0; r < this.GRID_SIZE; r++) {
-                if (this.grid[r][c]) toClear.set(`${r},${c}`, { r, c, cell: this.grid[r][c] });
-            }
-        });
-
-        let avgX = 0, avgY = 0;
-        toClear.forEach(({ r, c, cell }) => {
-            if (cell.special === 'gem2x') gemMultiplier *= 2;
-            const cx = this.layout.boardX + (c + 0.5) * this.layout.cellSize;
-            const cy = this.layout.boardY + (r + 0.5) * this.layout.cellSize;
-            avgX += cx;
-            avgY += cy;
-            this.spawnTileParticles(r, c, cell.color, 6);
-            this.grid[r][c] = null;
-        });
-
-        avgX /= Math.max(1, toClear.size);
-        avgY /= Math.max(1, toClear.size);
-
-        const isBoardEmpty = this.grid.every(row => row.every(cell => cell === null));
-        const finalMult = baseMultiplier * gemMultiplier * (this.overdriveTurnsLeft > 0 ? 2 : 1);
-
-        const lineBonus = totalLines * 100 * totalLines;
-        const streakBonus = this.streak > 1 ? (this.streak - 1) * 75 : 0;
-        const allClearBonus = isBoardEmpty ? 1000 : 0;
-        const earned = (lineBonus + streakBonus + allClearBonus) * finalMult;
-        this.addScore(earned);
-
-        this.chargeOverdrive(totalLines * 18 + (this.streak * 6) + (gemMultiplier > 1 ? 20 : 0));
-
-        if (this.getCurrentMode() === 'BLITZ 90s' && totalLines >= 2) {
-            const bonusSec = totalLines * 2;
-            this.blitzTimeRemaining = Math.min(99, this.blitzTimeRemaining + bonusSec);
-            this.floatingTexts.push({
-                text: `+${bonusSec}s TIME!`,
-                x: avgX,
-                y: avgY - 28,
-                vy: -1.3,
-                life: 1,
-                scale: 1.0,
-                color: '#38f9d7'
-            });
-        }
-
-        if (triggeredLaser) this.audio.laserBlast();
-        this.audio.clearLines(totalLines, this.streak);
-        this.tgBridge.haptic('medium');
-        this.triggerShake(Math.min(14, 4 + totalLines * 2.5));
-
-        this.shockwaves.push({
-            x: avgX,
-            y: avgY,
-            radius: 10,
-            maxRadius: this.layout.boardSize * 0.65,
-            alpha: 0.85,
-            color: gemMultiplier > 1 ? '#ffd600' : '#00e5ff'
-        });
-
-        let label = `+${earned}`;
-        if (isBoardEmpty) label = `ALL CLEAR! +${earned}`;
-        else if (triggeredLaser) label = `LASER CROSS! +${earned}`;
-        else if (gemMultiplier > 1) label = `2X GEM BLAST! +${earned}`;
-        else if (totalLines >= 3) label = `MEGA x${totalLines}! +${earned}`;
-        else if (totalLines === 2) label = `DOUBLE! +${earned}`;
-        else if (this.streak >= 2) label = `STREAK x${this.streak}! +${earned}`;
-
-        if (isBoardEmpty || triggeredLaser || gemMultiplier > 1 || totalLines >= 2 || this.streak >= 3) {
-            this.showComboBanner(label.replace(/\s*\+\d+$/, ''));
-        }
-
-        this.floatingTexts.push({
-            text: label,
-            x: avgX,
-            y: avgY,
-            vy: -1.65,
-            life: 1,
-            scale: totalLines >= 2 || isBoardEmpty || triggeredLaser ? 1.24 : 1.05,
-            color: isBoardEmpty || gemMultiplier > 1 ? '#ffd600' : '#ffffff'
-        });
-
-        if (this.gravityMode && !isBoardEmpty) {
-            this.applyTetrisGravity();
-            setTimeout(() => {
-                if (!this.gameOver) this.checkAndClearLines(baseMultiplier);
-            }, 180);
-        }
-
-        return totalLines;
-    }
-
-    chargeOverdrive(amount) {
-        if (this.overdriveTurnsLeft > 0) return;
-        this.overdriveCharge = Math.min(100, this.overdriveCharge + amount);
-        if (this.overdriveCharge >= 100) {
-            this.overdriveCharge = 0;
-            this.overdriveTurnsLeft = 3;
-            this.audio.overdriveFanfare();
-            this.tgBridge.haptic('heavy');
-            this.triggerShake(10);
-            this.floatingTexts.push({
-                text: 'OVERDRIVE MODE! 2X GOLD!',
-                x: this.layout.boardX + this.layout.boardSize / 2,
-                y: this.layout.boardY + this.layout.boardSize / 2,
-                vy: -1.1,
-                life: 1.3,
-                scale: 1.3,
-                color: '#ffd600'
-            });
-            this.tray.forEach(p => {
-                if (p && !p.isBomb) {
-                    p.color = 'gold';
-                    p.isOverdrivePiece = true;
-                }
-            });
-        }
-        this.updateOverdriveUI();
+        const banner = document.getElementById('comboBanner');
+        if (!banner) return;
+        banner.textContent = text;
+        banner.classList.add('show');
+        clearTimeout(this.comboBannerTimer);
+        this.comboBannerTimer = setTimeout(() => {
+            banner.classList.remove('show');
+        }, 1400);
     }
 
     updateOverdriveUI() {
