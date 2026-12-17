@@ -398,6 +398,8 @@
             cursor: grab;
             touch-action: none;
             -webkit-tap-highlight-color: transparent;
+            will-change: transform;
+            transform: translateZ(0);
         }
 
         canvas#gameCanvas:active {
@@ -712,7 +714,10 @@
     <header class="top-hud">
         <div class="brand-wrap">
             <div class="brand-title">TETRIBLAST</div>
-            <div id="tgPlayerTag" class="tg-player-tag">Mini App Ready</div>
+            <div style="display:flex;align-items:center;gap:6px;">
+                <div id="tgPlayerTag" class="tg-player-tag">Mini App Ready</div>
+                <span id="fpsBadge" style="font-family:'Orbitron',sans-serif;font-size:0.58rem;font-weight:700;color:#00e676;background:rgba(0,230,118,0.12);border:1px solid rgba(0,230,118,0.35);padding:1px 5px;border-radius:6px;">60 FPS</span>
+            </div>
             <div class="mode-selector-row">
                 <button id="btnGameMode" class="chip-select" title="Switch Game Mode">MODE: CLASSIC</button>
                 <button id="btnTheme" class="chip-select" title="Switch Visual Theme">THEME: NEON</button>
@@ -2919,6 +2924,7 @@ class TetriBlastGame {
         if (this.shakeTime > 0) this.shakeTime = Math.max(0, this.shakeTime - dt);
 
         const dtSec = Math.min(0.05, dt / 1000);
+        const frameScale = dt / 16.6667;
         const smoothCell = 1 - Math.pow(0.0005, dtSec);
         const smoothDrop = 1 - Math.pow(0.0002, dtSec);
 
@@ -2944,30 +2950,30 @@ class TetriBlastGame {
 
         for (let i = this.particles.length - 1; i >= 0; i--) {
             const pt = this.particles[i];
-            pt.x += pt.vx;
-            pt.y += pt.vy;
-            pt.vy += 0.18;
-            pt.life -= pt.decay;
+            pt.x += pt.vx * frameScale;
+            pt.y += pt.vy * frameScale;
+            pt.vy += 0.18 * frameScale;
+            pt.life -= pt.decay * frameScale;
             if (pt.life <= 0) this.particles.splice(i, 1);
         }
 
         for (let i = this.shockwaves.length - 1; i >= 0; i--) {
             const sw = this.shockwaves[i];
-            sw.radius += (sw.maxRadius - sw.radius) * 0.14;
-            sw.alpha -= 0.032;
+            sw.radius += (sw.maxRadius - sw.radius) * (1 - Math.pow(0.86, frameScale));
+            sw.alpha -= 0.032 * frameScale;
             if (sw.alpha <= 0) this.shockwaves.splice(i, 1);
         }
 
         for (let i = this.laserBeams.length - 1; i >= 0; i--) {
-            this.laserBeams[i].life -= 0.045;
+            this.laserBeams[i].life -= 0.045 * frameScale;
             if (this.laserBeams[i].life <= 0) this.laserBeams.splice(i, 1);
         }
 
         for (let i = this.floatingTexts.length - 1; i >= 0; i--) {
             const ft = this.floatingTexts[i];
-            ft.y += ft.vy;
-            ft.vy *= 0.96;
-            ft.life -= 0.015;
+            ft.y += ft.vy * frameScale;
+            ft.vy *= Math.pow(0.96, frameScale);
+            ft.life -= 0.015 * frameScale;
             if (ft.life <= 0) this.floatingTexts.splice(i, 1);
         }
     }
@@ -3019,9 +3025,10 @@ class TetriBlastGame {
         ctx.save();
         ctx.globalAlpha = alpha;
 
-        ctx.shadowColor = 'rgba(0, 0, 0, 0.38)';
-        ctx.shadowBlur = 6;
-        ctx.shadowOffsetY = 3;
+        // Fast drop-depth layer (replaces expensive per-tile shadowBlur for 90-144Hz smoothness)
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.28)';
+        this.roundRect(ctx, left, top + 2.5, s, s, radius);
+        ctx.fill();
 
         const grad = ctx.createLinearGradient(left, top, left + s, top + s);
         grad.addColorStop(0, pal.light);
@@ -3380,14 +3387,16 @@ class TetriBlastGame {
     }
 
     loop(timestamp) {
-        const dt = Math.max(1, Math.min(50, timestamp - this.lastFrameTime));
+        const dt = Math.max(0.5, Math.min(50, timestamp - this.lastFrameTime));
         this.lastFrameTime = timestamp;
 
         this.fpsFrames++;
-        if (timestamp - this.fpsLastTime >= 1000) {
-            this.currentFps = this.fpsFrames;
+        if (timestamp - this.fpsLastTime >= 500) {
+            this.currentFps = Math.round((this.fpsFrames * 1000) / (timestamp - this.fpsLastTime));
             this.fpsFrames = 0;
             this.fpsLastTime = timestamp;
+            const fpsEl = document.getElementById('fpsBadge');
+            if (fpsEl) fpsEl.textContent = `${this.currentFps} FPS`;
         }
 
         this.update(dt);
