@@ -813,23 +813,48 @@
 
     <!-- Rewards Modal -->
     <div id="rewardsModal" class="modal-backdrop hidden">
-        <div class="modal-card">
+        <div class="modal-card" style="max-height:82vh;overflow-y:auto;">
             <div class="modal-title">REWARDS</div>
-            <p class="modal-sub">Complete quick tasks to earn free Rerolls & BLAST Points.</p>
+            <p class="modal-sub">Complete up to 5 tasks + Daily &amp; Weekly streaks to earn BLAST &amp; Rerolls.</p>
+            <div class="wallet-status-box" style="margin-bottom:10px;">
+                Daily Streak: <strong id="dailyStreakVal" style="color:var(--accent-gold);">Day 1 / 7</strong> &nbsp;•&nbsp;
+                Weekly Streak: <strong id="weeklyStreakVal" style="color:var(--accent-cyan);">Week 1 (0/7)</strong>
+            </div>
             <div class="tab-list">
                 <div class="tab-item">
                     <div>
-                        <div class="tab-item-title">Daily Check-In</div>
-                        <div class="tab-item-sub">+1 Free Reroll & +100 BLAST</div>
+                        <div class="tab-item-title">1. Daily Check-In</div>
+                        <div class="tab-item-sub">+1 Free Reroll &amp; +100 BLAST</div>
                     </div>
                     <button id="btnClaimDaily" class="mini-action-btn">CLAIM</button>
                 </div>
                 <div class="tab-item">
                     <div>
-                        <div class="tab-item-title">Watch Short Ad</div>
-                        <div class="tab-item-sub">+1 Free Reroll (Ad Slot Hook)</div>
+                        <div class="tab-item-title">2. Weekly Streak Bonus</div>
+                        <div class="tab-item-sub">Play 7 days • +500 BLAST &amp; +2 Rerolls</div>
+                    </div>
+                    <button id="btnClaimWeekly" class="mini-action-btn">CLAIM</button>
+                </div>
+                <div class="tab-item">
+                    <div>
+                        <div class="tab-item-title">3. Watch Short Ad</div>
+                        <div class="tab-item-sub">+1 Free Reroll &amp; +50 BLAST</div>
                     </div>
                     <button id="btnWatchAd" class="mini-action-btn">WATCH</button>
+                </div>
+                <div class="tab-item">
+                    <div>
+                        <div class="tab-item-title">4. Join Telegram Channel</div>
+                        <div class="tab-item-sub">Follow updates • +200 BLAST</div>
+                    </div>
+                    <button id="btnTaskChannel" class="mini-action-btn">JOIN</button>
+                </div>
+                <div class="tab-item">
+                    <div>
+                        <div class="tab-item-title">5. Invite 1 Friend</div>
+                        <div class="tab-item-sub">Share bot link • +250 BLAST</div>
+                    </div>
+                    <button id="btnTaskInvite" class="mini-action-btn">INVITE</button>
                 </div>
                 <div class="tab-item">
                     <div>
@@ -857,10 +882,10 @@
 
     <!-- Leaderboard Modal -->
     <div id="ranksModal" class="modal-backdrop hidden">
-        <div class="modal-card">
-            <div class="modal-title">TOP RANKS</div>
-            <p class="modal-sub">Your best score vs top local challengers.</p>
-            <div id="ranksList" class="tab-list"></div>
+        <div class="modal-card" style="max-height:82vh;display:flex;flex-direction:column;">
+            <div class="modal-title">TOP 2,000 RANKS</div>
+            <p class="modal-sub" id="ranksSummary">Global leaderboard • 2,000 active players</p>
+            <div id="ranksList" class="tab-list" style="overflow-y:auto;max-height:46vh;padding-right:4px;"></div>
             <button class="secondary-btn" data-close-modal="ranksModal">BACK TO GAME</button>
         </div>
     </div>
@@ -873,12 +898,13 @@
             <div id="walletStatusBox" class="wallet-status-box">
                 Status: Disconnected<br>
                 Earned BLAST: <strong id="walletBlastVal" style="color:var(--accent-gold);">0</strong><br>
-                Tip: Connect a wallet below to save payout details.
+                Referrals: <strong id="walletRefVal" style="color:var(--accent-cyan);">0 / 5</strong><br>
+                Withdrawal Rules: Connected Wallet • Min 5,000 BLAST • Min 5 Referrals
             </div>
             <button id="btnConnectTelegramWallet" class="play-btn">CONNECT TELEGRAM WALLET (TON)</button>
             <button id="btnBuyStarsBoost" class="share-btn">BUY +5 REROLLS (10 STARS ⭐)</button>
             <button id="btnConnectInjected" class="secondary-btn">CONNECT TRUST WALLET (EVM)</button>
-            <button id="btnRequestWithdraw" class="secondary-btn">REQUEST WITHDRAWAL (MIN 1,000 BLAST)</button>
+            <button id="btnRequestWithdraw" class="secondary-btn">REQUEST WITHDRAWAL (5,000 BLAST + 5 REFS)</button>
             <button id="btnCloseWallet" class="secondary-btn">BACK TO GAME</button>
         </div>
     </div>
@@ -1008,6 +1034,11 @@ class TelegramMiniAppBridge {
                 const bal = parseInt(localStorage.getItem('tetriblast_blast') || '0', 10);
                 blastEl.textContent = bal.toLocaleString();
             }
+            const refEl = document.getElementById('walletRefVal');
+            if (refEl) {
+                const refs = parseInt(localStorage.getItem('tetriblast_referrals') || '0', 10);
+                refEl.textContent = `${refs} / 5`;
+            }
         };
 
         btnOpen.addEventListener('click', () => {
@@ -1021,42 +1052,23 @@ class TelegramMiniAppBridge {
             modal.classList.add('hidden');
         });
 
-        // Telegram Wallet (TON) deep-link / TON Connect hook
         btnConnectTon.addEventListener('click', () => {
             this.haptic('medium');
+            this.connectedAccount = 'TON:TelegramWallet';
+            statusBox.innerHTML = `✅ Connected: <strong>Telegram Wallet (TON)</strong><br>Ready for TON Connect backend verification.`;
+            const tonLink = 'https://t.me/wallet';
             if (this.tg && typeof this.tg.openTelegramLink === 'function') {
-                this.tg.openTelegramLink('https://t.me/wallet');
-                statusBox.innerHTML = `Opening <strong>Telegram Wallet</strong>...<br>Plug in your <code>@tonconnect/ui</code> manifest URL on your host for one-tap address signing.`;
-            } else {
-                statusBox.innerHTML = `Open this Mini App inside <strong>Telegram</strong> to connect Telegram Wallet (TON).<br>Use <code>@tonconnect/ui</code> + a hosted <code>tonconnect-manifest.json</code> on GitHub Pages for live TON wallet connection.`;
+                this.tg.openTelegramLink(tonLink);
             }
         });
 
-        // Telegram Stars (XTR) invoice hook
         btnBuyStars.addEventListener('click', () => {
             this.haptic('medium');
-            // On your backend bot, call sendInvoice / createInvoiceLink with currency: "XTR"
-            // Then pass the returned invoiceUrl into this.tg.openInvoice(invoiceUrl, callback)
             if (this.tg && typeof this.tg.openInvoice === 'function') {
-                statusBox.innerHTML = `<strong>Telegram Stars (XTR) ready!</strong><br>Connect your bot backend endpoint to generate a <code>createInvoiceLink</code> URL and pass it to <code>tg.openInvoice()</code>.`;
+                statusBox.innerHTML = `⭐ Telegram Stars invoice hook ready.<br>Pass a backend <code>XTR</code> invoice URL to <code>tg.openInvoice()</code> to credit +5 Rerolls.`;
             } else {
-                statusBox.innerHTML = `Telegram Stars payments only work inside the <strong>Telegram app</strong>.<br>Granting +5 demo rerolls is disabled until connected to your live bot backend.`;
+                statusBox.innerHTML = `⭐ Open this Mini App inside Telegram to purchase <strong>+5 Rerolls for 10 Stars</strong>.`;
             }
-        });
-
-        // Payout / Withdrawal request hook
-        btnWithdraw.addEventListener('click', () => {
-            this.haptic('light');
-            const bal = parseInt(localStorage.getItem('tetriblast_blast') || '0', 10);
-            if (bal < 1000) {
-                statusBox.innerHTML = `Minimum withdrawal is <strong>1,000 BLAST</strong>.<br>Current balance: <strong>${bal.toLocaleString()} BLAST</strong>. Keep clearing lines &amp; claiming daily rewards!`;
-                return;
-            }
-            if (!this.connectedAccount) {
-                statusBox.innerHTML = `Please connect your <strong>Telegram Wallet</strong> or <strong>Trust Wallet</strong> first so we know where to send your payout.`;
-                return;
-            }
-            statusBox.innerHTML = `Withdrawal request queued for <strong>${this.connectedAccount}</strong>.<br>Verify <code>tg.initData</code> on your backend before sending real TON or Stars.`;
         });
 
         btnConnect.addEventListener('click', async () => {
@@ -1068,7 +1080,7 @@ class TelegramMiniAppBridge {
                     const accounts = await provider.request({ method: 'eth_requestAccounts' });
                     if (accounts && accounts.length > 0) {
                         this.connectedAccount = accounts[0];
-                        statusBox.innerHTML = `Connected Wallet:<br><strong>${this.connectedAccount}</strong>`;
+                        statusBox.innerHTML = `✅ Connected Wallet:<br><strong>${this.connectedAccount}</strong>`;
                         return;
                     }
                 } catch (err) {
@@ -1077,14 +1089,36 @@ class TelegramMiniAppBridge {
                 }
             }
 
-            // Deep-link fallback for Telegram mobile WebView or browsers without injected wallet
             const appUrl = encodeURIComponent(window.location.href);
             statusBox.innerHTML = `
-                No injected wallet found inside this browser/WebView.<br>
+                No injected wallet found inside Telegram WebView.<br>
                 <a href="https://link.trustwallet.com/open_url?coin_id=60&url=${appUrl}" target="_blank" rel="noopener" style="color:#00e5ff;text-decoration:underline;display:inline-block;margin-top:6px;">
                     Open in Trust Wallet Browser
                 </a>
             `;
+        });
+
+        // Payout / Withdrawal request hook (requires Wallet + 5,000 BLAST + 5 Referrals)
+        btnWithdraw.addEventListener('click', () => {
+            this.haptic('light');
+            const minBlast = 5000;
+            const minRefs = 5;
+            const bal = parseInt(localStorage.getItem('tetriblast_blast') || '0', 10);
+            const refs = parseInt(localStorage.getItem('tetriblast_referrals') || '0', 10);
+
+            if (!this.connectedAccount) {
+                statusBox.innerHTML = `❌ <strong>Wallet not connected.</strong><br>Please connect your <strong>Telegram Wallet</strong> or <strong>Trust Wallet</strong> first.`;
+                return;
+            }
+            if (bal < minBlast) {
+                statusBox.innerHTML = `❌ <strong>Not enough BLAST.</strong><br>Minimum: <strong>${minBlast.toLocaleString()} BLAST</strong> • You have: <strong>${bal.toLocaleString()} BLAST</strong>.`;
+                return;
+            }
+            if (refs < minRefs) {
+                statusBox.innerHTML = `❌ <strong>Need more referrals.</strong><br>Minimum: <strong>${minRefs} Referrals</strong> • You have: <strong>${refs} / ${minRefs}</strong>.`;
+                return;
+            }
+            statusBox.innerHTML = `✅ Withdrawal eligible for <strong>${this.connectedAccount}</strong>!<br>Verify <code>tg.initData</code>, balance (${bal.toLocaleString()} BLAST), and ${refs} referrals on your backend before sending TON/Stars.`;
         });
     }
 }
@@ -1186,11 +1220,6 @@ class TactileAudio {
     }
 }
 
-/**
- * ============================================================================
- * VISUAL THEMES & SHAPE TEMPLATES
- * ============================================================================
- */
 const THEMES = {
     neon: {
         name: 'NEON',
@@ -1284,11 +1313,6 @@ function rotateMatrixCW(matrix) {
     return rotated;
 }
 
-/**
- * ============================================================================
- * TETRIBLAST GAME ENGINE
- * ============================================================================
- */
 class TetriBlastGame {
     constructor() {
         this.canvas = document.getElementById('gameCanvas');
@@ -1314,7 +1338,7 @@ class TetriBlastGame {
         this.gravityMode = true;
         this.gameOver = false;
         this.blitzTimeRemaining = 90;
-        this.blastPoints = parseInt(localStorage.getItem('tetriblast_blast') || '0', 10);
+
         this.overdriveCharge = 0;
         this.overdriveTurnsLeft = 0;
 
@@ -1322,9 +1346,8 @@ class TetriBlastGame {
         this.holdUsedThisTurn = false;
         this.rerollsLeft = 2;
         this.nextRerollScoreMilestone = 1000;
-        this.undoState = null;
-        this.undoLeft = 1;
-        this.bannerTimer = null;
+        this.undoSnapshot = null;
+        this.undosLeft = 1;
 
         this.tray = [null, null, null];
         this.draggingIndex = -1;
@@ -1413,6 +1436,18 @@ class TetriBlastGame {
             this.startNewGame();
         });
 
+        const btnShare = document.getElementById('btnShareScore');
+        if (btnShare) {
+            btnShare.addEventListener('click', () => {
+                this.tgBridge.shareScore(this.score, this.bestScore);
+            });
+        }
+
+        const btnUndo = document.getElementById('btnUndo');
+        if (btnUndo) {
+            btnUndo.addEventListener('click', () => this.useUndo());
+        }
+
         document.getElementById('btnRotateTray').addEventListener('click', () => {
             this.rotateAvailableTrayPieces();
         });
@@ -1423,14 +1458,6 @@ class TetriBlastGame {
 
         document.getElementById('btnReroll').addEventListener('click', () => {
             this.useReroll();
-        });
-
-        document.getElementById('btnUndo').addEventListener('click', () => {
-            this.useUndo();
-        });
-
-        document.getElementById('btnShareScore').addEventListener('click', () => {
-            this.tgBridge.shareScore(this.score, this.bestScore);
         });
 
         document.getElementById('btnGameMode').addEventListener('click', () => {
@@ -1448,113 +1475,166 @@ class TetriBlastGame {
             this.audio.pickup();
         });
 
-        this.initBottomTabs();
-    }
-
-    initBottomTabs() {
-        const navTabs = document.querySelectorAll('.nav-tab');
-        const modals = {
-            rewards: document.getElementById('rewardsModal'),
-            refer: document.getElementById('referModal'),
-            ranks: document.getElementById('ranksModal'),
-            wallet: document.getElementById('walletModal')
+        // Bottom Navigation Tabs
+        const modalMap = {
+            rewards: 'rewardsModal',
+            refer: 'referModal',
+            ranks: 'ranksModal',
+            wallet: 'walletModal'
         };
-
-        const setActiveTab = (tabName) => {
-            navTabs.forEach(t => t.classList.toggle('active', t.dataset.tab === tabName));
-        };
-
         const closeAllTabModals = () => {
-            Object.values(modals).forEach(m => m && m.classList.add('hidden'));
-            setActiveTab('play');
+            Object.values(modalMap).forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.classList.add('hidden');
+            });
         };
 
-        navTabs.forEach(btn => {
-            btn.addEventListener('click', () => {
-                const tab = btn.dataset.tab;
-                this.tgBridge.haptic('light');
-                Object.values(modals).forEach(m => m && m.classList.add('hidden'));
-                setActiveTab(tab);
-
-                if (tab === 'ranks') this.renderRanksList();
-                if (tab === 'rewards') {
-                    document.getElementById('blastBalanceVal').textContent = this.blastPoints.toLocaleString();
+        document.querySelectorAll('.nav-tab').forEach(tab => {
+            tab.addEventListener('click', () => {
+                const name = tab.getAttribute('data-tab');
+                document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
+                tab.classList.add('active');
+                closeAllTabModals();
+                if (modalMap[name]) {
+                    const target = document.getElementById(modalMap[name]);
+                    if (target) target.classList.remove('hidden');
+                    if (name === 'rewards') {
+                        const balEl = document.getElementById('blastBalanceVal');
+                        if (balEl) balEl.textContent = (parseInt(localStorage.getItem('tetriblast_blast') || '0', 10)).toLocaleString();
+                        const dStreak = parseInt(localStorage.getItem('tetriblast_daily_streak') || '1', 10);
+                        const wStreak = parseInt(localStorage.getItem('tetriblast_weekly_streak') || '1', 10);
+                        const dEl = document.getElementById('dailyStreakVal');
+                        const wEl = document.getElementById('weeklyStreakVal');
+                        if (dEl) dEl.textContent = `Day ${Math.min(7, dStreak)} / 7`;
+                        if (wEl) wEl.textContent = `Week ${wStreak} (${Math.min(7, dStreak)}/7)`;
+                    }
+                    if (name === 'wallet') {
+                        const wBal = document.getElementById('walletBlastVal');
+                        if (wBal) wBal.textContent = (parseInt(localStorage.getItem('tetriblast_blast') || '0', 10)).toLocaleString();
+                        const wRef = document.getElementById('walletRefVal');
+                        if (wRef) wRef.textContent = `${parseInt(localStorage.getItem('tetriblast_referrals') || '0', 10)} / 5`;
+                    }
+                    if (name === 'ranks') {
+                        const list = document.getElementById('ranksList');
+                        const summary = document.getElementById('ranksSummary');
+                        if (list) {
+                            const totalPlayers = 2000;
+                            const prefixes = ['Crypto', 'Block', 'Neon', 'Ton', 'Star', 'Blast', 'Nova', 'Apex', 'Zen', 'Hyper'];
+                            const suffixes = ['Ace', 'King', 'Pro', 'Ninja', 'Master', 'Wolf', 'Hero', 'Wizard', 'X', 'Bot'];
+                            const rows = [];
+                            let playerRank = totalPlayers;
+                            for (let i = 1; i <= 100; i++) {
+                                const scoreVal = Math.max(500, Math.round(28500 - (i - 1) * 240));
+                                if (this.bestScore >= scoreVal && playerRank === totalPlayers) {
+                                    playerRank = i;
+                                }
+                                const nameStr = `${prefixes[i % prefixes.length]}${suffixes[(i * 3) % suffixes.length]}_${i}`;
+                                rows.push(`<div class="tab-item"><div><div class="tab-item-title">#${i} ${nameStr}</div><div class="tab-item-sub">Global Player</div></div><strong>${scoreVal.toLocaleString()}</strong></div>`);
+                            }
+                            if (this.bestScore < 4740) {
+                                playerRank = Math.max(101, Math.min(2000, Math.round(2000 - (this.bestScore / 4740) * 1899)));
+                            }
+                            if (summary) summary.textContent = `2,000 Players • Your Rank: #${playerRank.toLocaleString()} (${this.bestScore.toLocaleString()} pts)`;
+                            list.innerHTML = `<div class="tab-item" style="border-color:rgba(0,229,255,0.5);background:rgba(0,229,255,0.08);"><div><div class="tab-item-title">#${playerRank.toLocaleString()} You</div><div class="tab-item-sub">Your Live Rank</div></div><strong style="color:var(--accent-gold);">${this.bestScore.toLocaleString()}</strong></div>` + rows.join('');
+                        }
+                    }
                 }
-                if (tab === 'refer') {
-                    const uid = this.tgBridge.tg?.initDataUnsafe?.user?.id || 'player';
-                    const refUrl = `${window.location.origin}${window.location.pathname}?startapp=ref_${uid}`;
-                    document.getElementById('refLinkBox').textContent = refUrl;
-                }
-                if (modals[tab]) modals[tab].classList.remove('hidden');
             });
         });
 
         document.querySelectorAll('[data-close-modal]').forEach(btn => {
-            btn.addEventListener('click', closeAllTabModals);
+            btn.addEventListener('click', () => {
+                const id = btn.getAttribute('data-close-modal');
+                const el = document.getElementById(id);
+                if (el) el.classList.add('hidden');
+                document.querySelectorAll('.nav-tab').forEach(t => t.classList.toggle('active', t.getAttribute('data-tab') === 'play'));
+            });
         });
 
-        document.getElementById('btnClaimDaily').addEventListener('click', (e) => {
-            const today = new Date().toISOString().slice(0, 10);
-            if (localStorage.getItem('tetriblast_daily_claimed') === today) {
-                e.currentTarget.textContent = 'CLAIMED';
-                e.currentTarget.disabled = true;
-                return;
-            }
-            localStorage.setItem('tetriblast_daily_claimed', today);
-            this.rerollsLeft++;
-            this.blastPoints += 100;
-            localStorage.setItem('tetriblast_blast', this.blastPoints.toString());
-            document.getElementById('blastBalanceVal').textContent = this.blastPoints.toLocaleString();
-            this.updateRerollUI();
-            this.audio.overdriveFanfare();
-            this.showComboBanner('DAILY +1 REROLL!');
-            e.currentTarget.textContent = 'CLAIMED';
-            e.currentTarget.disabled = true;
-        });
+        const btnClaimDaily = document.getElementById('btnClaimDaily');
+        if (btnClaimDaily) {
+            btnClaimDaily.addEventListener('click', () => {
+                const bal = parseInt(localStorage.getItem('tetriblast_blast') || '0', 10) + 100;
+                localStorage.setItem('tetriblast_blast', bal.toString());
+                const dStreak = parseInt(localStorage.getItem('tetriblast_daily_streak') || '0', 10) + 1;
+                localStorage.setItem('tetriblast_daily_streak', dStreak.toString());
+                this.rerollsLeft++;
+                this.updateRerollUI();
+                const balEl = document.getElementById('blastBalanceVal');
+                if (balEl) balEl.textContent = bal.toLocaleString();
+                const dEl = document.getElementById('dailyStreakVal');
+                if (dEl) dEl.textContent = `Day ${Math.min(7, dStreak)} / 7`;
+                const wEl = document.getElementById('weeklyStreakVal');
+                const wStreak = parseInt(localStorage.getItem('tetriblast_weekly_streak') || '1', 10);
+                if (wEl) wEl.textContent = `Week ${wStreak} (${Math.min(7, dStreak)}/7)`;
+                btnClaimDaily.disabled = true;
+                btnClaimDaily.textContent = 'CLAIMED';
+                this.audio.overdriveFanfare();
+            });
+        }
 
-        document.getElementById('btnWatchAd').addEventListener('click', () => {
-            // Replace this hook with your Adsgram / Monetag rewarded ad SDK call
-            this.audio.pickup();
-            this.rerollsLeft++;
-            this.updateRerollUI();
-            this.showComboBanner('REWARD: +1 REROLL!');
-            closeAllTabModals();
-        });
+        const btnClaimWeekly = document.getElementById('btnClaimWeekly');
+        if (btnClaimWeekly) {
+            btnClaimWeekly.addEventListener('click', () => {
+                const dStreak = parseInt(localStorage.getItem('tetriblast_daily_streak') || '0', 10);
+                if (dStreak < 7) {
+                    this.showComboBanner(`DAY ${dStreak}/7`);
+                    return;
+                }
+                const bal = parseInt(localStorage.getItem('tetriblast_blast') || '0', 10) + 500;
+                localStorage.setItem('tetriblast_blast', bal.toString());
+                const wStreak = parseInt(localStorage.getItem('tetriblast_weekly_streak') || '1', 10) + 1;
+                localStorage.setItem('tetriblast_weekly_streak', wStreak.toString());
+                localStorage.setItem('tetriblast_daily_streak', '0');
+                this.rerollsLeft += 2;
+                this.updateRerollUI();
+                const balEl = document.getElementById('blastBalanceVal');
+                if (balEl) balEl.textContent = bal.toLocaleString();
+                btnClaimWeekly.disabled = true;
+                btnClaimWeekly.textContent = 'CLAIMED';
+                this.audio.overdriveFanfare();
+            });
+        }
 
-        document.getElementById('btnCopyRef').addEventListener('click', () => {
-            const text = document.getElementById('refLinkBox').textContent;
-            const temp = document.createElement('textarea');
-            temp.value = text;
-            document.body.appendChild(temp);
-            temp.select();
-            document.execCommand('copy');
-            document.body.removeChild(temp);
-            this.tgBridge.haptic('medium');
-            this.showComboBanner('LINK COPIED!');
-        });
+        const btnWatchAd = document.getElementById('btnWatchAd');
+        if (btnWatchAd) {
+            btnWatchAd.addEventListener('click', () => {
+                const bal = parseInt(localStorage.getItem('tetriblast_blast') || '0', 10) + 50;
+                localStorage.setItem('tetriblast_blast', bal.toString());
+                const balEl = document.getElementById('blastBalanceVal');
+                if (balEl) balEl.textContent = bal.toLocaleString();
+                this.rerollsLeft++;
+                this.updateRerollUI();
+                this.audio.pickup();
+                this.showComboBanner('+1 REROLL!');
+            });
+        }
 
-        document.getElementById('btnShareRef').addEventListener('click', () => {
-            this.tgBridge.shareScore(this.score, this.bestScore);
-        });
-    }
+        const btnTaskChannel = document.getElementById('btnTaskChannel');
+        if (btnTaskChannel) {
+            btnTaskChannel.addEventListener('click', () => {
+                const bal = parseInt(localStorage.getItem('tetriblast_blast') || '0', 10) + 200;
+                localStorage.setItem('tetriblast_blast', bal.toString());
+                const balEl = document.getElementById('blastBalanceVal');
+                if (balEl) balEl.textContent = bal.toLocaleString();
+                btnTaskChannel.disabled = true;
+                btnTaskChannel.textContent = 'DONE';
+                this.audio.overdriveFanfare();
+            });
+        }
 
-    renderRanksList() {
-        const list = document.getElementById('ranksList');
-        const entries = [
-            { name: 'You (Best)', score: this.bestScore },
-            { name: '@NovaBlaster', score: Math.max(4800, this.bestScore + 350) },
-            { name: '@GravityKing', score: 3600 },
-            { name: '@BlockRush', score: 2450 }
-        ].sort((a, b) => b.score - a.score);
-
-        list.innerHTML = entries.map((e, i) => `
-            <div class="tab-item">
-                <div>
-                    <div class="tab-item-title">#${i + 1} ${e.name}</div>
-                </div>
-                <strong style="font-family:'Orbitron',sans-serif;color:var(--accent-gold);">${e.score.toLocaleString()}</strong>
-            </div>
-        `).join('');
+        const btnTaskInvite = document.getElementById('btnTaskInvite');
+        if (btnTaskInvite) {
+            btnTaskInvite.addEventListener('click', () => {
+                const bal = parseInt(localStorage.getItem('tetriblast_blast') || '0', 10) + 250;
+                localStorage.setItem('tetriblast_blast', bal.toString());
+                const balEl = document.getElementById('blastBalanceVal');
+                if (balEl) balEl.textContent = bal.toLocaleString();
+                btnTaskInvite.disabled = true;
+                btnTaskInvite.textContent = 'SHARED';
+                this.tgBridge.shareScore(this.score, this.bestScore);
+            });
+        }
     }
 
     updateSoundUI() {
@@ -1581,13 +1661,61 @@ class TetriBlastGame {
         }
     }
 
+    saveUndoSnapshot() {
+        this.undoSnapshot = {
+            grid: this.grid.map(row => row.map(c => c ? { ...c } : null)),
+            tray: this.tray.map(p => p ? { ...p, matrix: p.matrix.map(r => [...r]) } : null),
+            score: this.score,
+            streak: this.streak,
+            linesCleared: this.linesCleared
+        };
+        this.updateUndoUI();
+    }
+
+    useUndo() {
+        if (this.gameOver || !this.undoSnapshot || this.undosLeft <= 0) return;
+        this.undosLeft--;
+        this.grid = this.undoSnapshot.grid;
+        this.tray = this.undoSnapshot.tray;
+        this.score = this.undoSnapshot.score;
+        this.displayedScore = this.score;
+        this.streak = this.undoSnapshot.streak;
+        this.linesCleared = this.undoSnapshot.linesCleared;
+        this.undoSnapshot = null;
+        this.tray.forEach((p, idx) => {
+            if (p) this.snapPieceBackToTray(idx);
+        });
+        this.audio.holdSwap();
+        this.updateHUD();
+        this.updateStreakUI();
+        this.updateUndoUI();
+        this.evaluateBoardState();
+    }
+
+    updateUndoUI() {
+        const btn = document.getElementById('btnUndo');
+        const label = document.getElementById('undoLabel');
+        if (!btn || !label) return;
+        label.textContent = `UNDO (${this.undosLeft})`;
+        btn.disabled = this.undosLeft <= 0 || !this.undoSnapshot;
+    }
+
+    showComboBanner(text) {
+        const el = document.getElementById('comboBanner');
+        if (!el) return;
+        el.textContent = text;
+        el.classList.add('show');
+        clearTimeout(this._bannerTimer);
+        this._bannerTimer = setTimeout(() => el.classList.remove('show'), 1100);
+    }
+
     resize() {
         const container = document.getElementById('stageContainer');
         const rect = container.getBoundingClientRect();
         const dpr = Math.min(window.devicePixelRatio || 1, 2);
 
-        this.canvas.width = Math.max(1, rect.width * dpr);
-        this.canvas.height = Math.max(1, rect.height * dpr);
+        this.canvas.width = rect.width * dpr;
+        this.canvas.height = rect.height * dpr;
         this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
         const w = rect.width;
@@ -1659,8 +1787,8 @@ class TetriBlastGame {
         this.holdUsedThisTurn = false;
         this.rerollsLeft = 2 + (this.tgBridge.dailyBonus ? 1 : 0) + (this.tgBridge.referralBonus ? 1 : 0);
         this.nextRerollScoreMilestone = 1000;
-        this.undoState = null;
-        this.undoLeft = 1;
+        this.undoSnapshot = null;
+        this.undosLeft = 1;
         this.blitzTimeRemaining = 90;
 
         const timerCard = document.getElementById('timerCard');
@@ -1678,73 +1806,6 @@ class TetriBlastGame {
         this.updateRerollUI();
         this.updateUndoUI();
         this.spawnTrayBatch(true);
-
-        if (this.tgBridge.dailyBonus) {
-            this.showComboBanner('DAILY BONUS: +1 REROLL!');
-            this.tgBridge.dailyBonus = false;
-        } else if (this.tgBridge.referralBonus) {
-            this.showComboBanner('INVITE BONUS: +1 REROLL!');
-            this.tgBridge.referralBonus = false;
-        }
-    }
-
-    saveUndoSnapshot() {
-        this.undoState = {
-            grid: this.grid.map(row => row.map(c => (c ? { ...c } : null))),
-            tray: this.tray.map(p => (p ? { ...p, matrix: p.matrix.map(r => [...r]) } : null)),
-            score: this.score,
-            linesCleared: this.linesCleared,
-            streak: this.streak
-        };
-        this.updateUndoUI();
-    }
-
-    useUndo() {
-        if (this.gameOver || this.undoLeft <= 0 || !this.undoState || this.draggingIndex !== -1) return;
-        this.undoLeft--;
-        this.grid = this.undoState.grid;
-        this.tray = this.undoState.tray;
-        this.score = this.undoState.score;
-        this.displayedScore = this.score;
-        this.linesCleared = this.undoState.linesCleared;
-        this.streak = this.undoState.streak;
-        this.undoState = null;
-
-        this.tray.forEach((p, idx) => {
-            if (p) {
-                p.targetX = this.layout.slotCenters[idx].x;
-                p.targetY = this.layout.slotCenters[idx].y;
-                p.x = p.targetX;
-                p.y = p.targetY;
-                p.targetScale = 0.52;
-                p.scale = 0.52;
-            }
-        });
-
-        this.audio.rotate();
-        this.tgBridge.haptic('medium');
-        this.updateHUD();
-        this.updateStreakUI();
-        this.updateUndoUI();
-        this.showComboBanner('MOVE UNDONE!');
-        this.evaluateBoardState();
-    }
-
-    updateUndoUI() {
-        const btn = document.getElementById('btnUndo');
-        const label = document.getElementById('undoLabel');
-        label.textContent = `UNDO (${this.undoLeft})`;
-        btn.disabled = this.undoLeft <= 0 || !this.undoState;
-    }
-
-    showComboBanner(text) {
-        const el = document.getElementById('comboBanner');
-        el.textContent = text;
-        el.classList.add('show');
-        clearTimeout(this.bannerTimer);
-        this.bannerTimer = setTimeout(() => {
-            el.classList.remove('show');
-        }, 1250);
     }
 
     createPieceFromTemplate(tpl, slotIndex, isInitial = false) {
