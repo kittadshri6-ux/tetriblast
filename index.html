@@ -3,11 +3,14 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>TETRIBLAST // Ultimate Edition</title>
+    <title>TETRIBLAST // Telegram Mini App</title>
+    <!-- Official Telegram WebApp SDK -->
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Orbitron:wght@700;900&display=swap" rel="stylesheet">
     <style>
+        /* Theme Variables */
         :root {
             --bg-top: #1c244b;
             --bg-bottom: #0b0e1c;
@@ -98,19 +101,29 @@
         .brand-title {
             font-family: 'Orbitron', sans-serif;
             font-weight: 900;
-            font-size: clamp(1.05rem, 4vw, 1.4rem);
-            letter-spacing: 1.4px;
+            font-size: clamp(1rem, 3.8vw, 1.32rem);
+            letter-spacing: 1.3px;
             background: linear-gradient(135deg, #38f9d7 0%, #4facfe 50%, #ff4b91 100%);
             -webkit-background-clip: text;
             -webkit-text-fill-color: transparent;
             filter: drop-shadow(0 2px 10px rgba(79, 172, 254, 0.35));
         }
 
+        .tg-player-tag {
+            font-size: 0.64rem;
+            color: var(--accent-cyan);
+            letter-spacing: 0.4px;
+            max-width: 165px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
         .mode-selector-row {
             display: flex;
             align-items: center;
             gap: 4px;
-            margin-top: 3px;
+            margin-top: 2px;
         }
 
         .chip-select {
@@ -118,7 +131,7 @@
             border: 1px solid var(--panel-border);
             color: var(--text-main);
             font-family: 'Fredoka', sans-serif;
-            font-size: 0.68rem;
+            font-size: 0.66rem;
             font-weight: 600;
             padding: 2px 7px;
             border-radius: 8px;
@@ -133,7 +146,7 @@
         .score-cluster {
             display: flex;
             align-items: center;
-            gap: 6px;
+            gap: 5px;
         }
 
         .score-card {
@@ -142,14 +155,14 @@
             backdrop-filter: blur(10px);
             -webkit-backdrop-filter: blur(10px);
             border-radius: 13px;
-            padding: 4px 10px;
-            min-width: 72px;
+            padding: 4px 9px;
+            min-width: 64px;
             text-align: center;
             box-shadow: 0 6px 16px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.1);
         }
 
         .score-label {
-            font-size: 0.6rem;
+            font-size: 0.58rem;
             text-transform: uppercase;
             letter-spacing: 0.9px;
             color: var(--text-sub);
@@ -161,7 +174,7 @@
 
         .score-num {
             font-family: 'Orbitron', sans-serif;
-            font-size: clamp(0.88rem, 3.4vw, 1.15rem);
+            font-size: clamp(0.84rem, 3.2vw, 1.1rem);
             font-weight: 700;
             color: #fff;
             transition: transform 0.15s cubic-bezier(0.34, 1.56, 0.64, 1);
@@ -188,13 +201,13 @@
 
         .hud-actions {
             display: flex;
-            gap: 5px;
+            gap: 4px;
         }
 
         .icon-btn {
-            width: 35px;
-            height: 35px;
-            border-radius: 11px;
+            width: 33px;
+            height: 33px;
+            border-radius: 10px;
             background: var(--panel-bg);
             border: 1px solid var(--panel-border);
             color: var(--text-main);
@@ -216,12 +229,12 @@
         }
 
         .icon-btn svg {
-            width: 17px;
-            height: 17px;
+            width: 16px;
+            height: 16px;
             fill: currentColor;
         }
 
-        /* Overdrive Fever Bar + Tactical Controls */
+        /* Overdrive Bar & Tactical Controls */
         .fever-and-tools {
             width: 100%;
             display: flex;
@@ -365,7 +378,7 @@
             fill: currentColor;
         }
 
-        /* Interactive Canvas Stage (Covers Board + Hold Slot + 3-Piece Tray) */
+        /* Unified Canvas Stage */
         .stage-container {
             position: relative;
             flex: 1;
@@ -387,7 +400,7 @@
             cursor: grabbing;
         }
 
-        /* Game Over Modal */
+        /* Modals */
         .modal-backdrop {
             position: absolute;
             inset: 0;
@@ -427,7 +440,7 @@
 
         .modal-title {
             font-family: 'Orbitron', sans-serif;
-            font-size: 1.55rem;
+            font-size: 1.5rem;
             font-weight: 900;
             margin-bottom: 6px;
             background: linear-gradient(135deg, #38f9d7, #4facfe, #ff4b91);
@@ -437,7 +450,7 @@
 
         .modal-sub {
             color: var(--text-sub);
-            font-size: 0.9rem;
+            font-size: 0.88rem;
             margin-bottom: 16px;
             line-height: 1.4;
         }
@@ -481,9 +494,9 @@
             border-radius: 16px;
             padding: 13px 20px;
             font-family: 'Orbitron', sans-serif;
-            font-size: 0.98rem;
+            font-size: 0.96rem;
             font-weight: 800;
-            letter-spacing: 1.2px;
+            letter-spacing: 1.1px;
             color: #081021;
             background: linear-gradient(135deg, #38f9d7 0%, #00d2ff 100%);
             box-shadow: 0 8px 25px rgba(0, 210, 255, 0.45), inset 0 2px 0 rgba(255, 255, 255, 0.5);
@@ -499,15 +512,41 @@
         .play-btn:active {
             transform: scale(0.96);
         }
+
+        .wallet-status-box {
+            background: rgba(10, 14, 30, 0.6);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 12px;
+            padding: 10px;
+            margin-bottom: 14px;
+            font-size: 0.78rem;
+            color: var(--text-sub);
+            word-break: break-all;
+        }
+
+        .secondary-btn {
+            width: 100%;
+            margin-top: 8px;
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            border-radius: 14px;
+            padding: 10px 16px;
+            font-family: 'Fredoka', sans-serif;
+            font-size: 0.88rem;
+            font-weight: 600;
+            color: var(--text-main);
+            background: rgba(255, 255, 255, 0.06);
+            cursor: pointer;
+        }
     </style>
 </head>
 <body>
 
 <div class="app-shell">
-    <!-- Top Score, Mode & Theme Header -->
+    <!-- Top HUD -->
     <header class="top-hud">
         <div class="brand-wrap">
             <div class="brand-title">TETRIBLAST</div>
+            <div id="tgPlayerTag" class="tg-player-tag">Browser Mode • Ready for BotFather</div>
             <div class="mode-selector-row">
                 <button id="btnGameMode" class="chip-select" title="Switch Game Mode">MODE: CLASSIC</button>
                 <button id="btnTheme" class="chip-select" title="Switch Visual Theme">THEME: NEON</button>
@@ -533,6 +572,9 @@
         </div>
 
         <div class="hud-actions">
+            <button id="btnWallet" class="icon-btn" title="Trust Wallet / Web3" aria-label="Wallet">
+                <svg viewBox="0 0 24 24"><path d="M21 7H3c-1.1 0-2 .9-2 2v9c0 1.1.9 2 2 2h18c1.1 0 2-.9 2-2V9c0-1.1-.9-2-2-2zm0 11H3V9h18v9zm-3-5.5c-.83 0-1.5.67-1.5 1.5s.67 1.5 1.5 1.5 1.5-.67 1.5-1.5-.67-1.5-1.5-1.5zM4 5h15V3H4c-1.1 0-2 .9-2 2v1h2V5z"/></svg>
+            </button>
             <button id="btnSound" class="icon-btn" title="Toggle Audio (M)" aria-label="Toggle Sound">
                 <svg id="iconSoundOn" viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/></svg>
                 <svg id="iconSoundOff" style="display:none;" viewBox="0 0 24 24"><path d="M16.5 12c0-1.77-1.02-3.29-2.5-4.03v2.21l2.45 2.45c.03-.2.05-.41.05-.63zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51C20.63 14.91 21 13.5 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zM4.27 3L3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06c1.38-.31 2.63-.95 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4L9.91 6.09 12 8.18V4z"/></svg>
@@ -543,7 +585,7 @@
         </div>
     </header>
 
-    <!-- Fever Overdrive Meter & Tactical Toolbar -->
+    <!-- Overdrive Charge Bar & Sub-bar -->
     <div class="fever-and-tools">
         <div id="overdriveWrap" class="overdrive-bar-wrap">
             <div id="overdriveFill" class="overdrive-fill"></div>
@@ -573,10 +615,24 @@
         </div>
     </div>
 
-    <!-- Main Unified Interactive Canvas (10x10 Grid + Hold Slot + 3-Piece Tray) -->
+    <!-- Unified Interactive Canvas Stage -->
     <main class="stage-container" id="stageContainer">
         <canvas id="gameCanvas"></canvas>
     </main>
+
+    <!-- Trust Wallet / Mini App Web3 Modal -->
+    <div id="walletModal" class="modal-backdrop hidden">
+        <div class="modal-card">
+            <div class="modal-title">TRUST WALLET</div>
+            <p class="modal-sub">Connect Trust Wallet for Telegram Mini App rewards or Web3 actions.</p>
+            <div id="walletStatusBox" class="wallet-status-box">
+                Status: Disconnected<br>
+                Tip: Open via Trust Wallet's dApp browser or attach a WalletConnect/Reown Project ID for mobile deep-linking.
+            </div>
+            <button id="btnConnectInjected" class="play-btn">CONNECT TRUST WALLET</button>
+            <button id="btnCloseWallet" class="secondary-btn">BACK TO GAME</button>
+        </div>
+    </div>
 
     <!-- Game Over Modal -->
     <div id="gameOverModal" class="modal-backdrop hidden">
@@ -609,7 +665,103 @@
 <script>
 /**
  * ============================================================================
- * TACTILE WEB AUDIO SYNTHESIZER (Pentatonic Combos, Bombs, Lasers, Overdrive)
+ * TELEGRAM MINI APP & TRUST WALLET BRIDGE
+ * ============================================================================
+ */
+class TelegramMiniAppBridge {
+    constructor() {
+        this.tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+        this.connectedAccount = null;
+        this.initTelegram();
+        this.initWalletModal();
+    }
+
+    initTelegram() {
+        const tagEl = document.getElementById('tgPlayerTag');
+        if (!this.tg) {
+            tagEl.textContent = 'Browser Mode • Ready for BotFather';
+            return;
+        }
+
+        try {
+            this.tg.ready();
+            this.tg.expand();
+            const isFullscreenSupported =
+                typeof this.tg.isVersionAtLeast === 'function'
+                    ? this.tg.isVersionAtLeast('8.0')
+                    : false;
+            if (isFullscreenSupported && typeof this.tg.requestFullscreen === 'function') {
+                this.tg.requestFullscreen();
+            }
+        } catch (_) {}
+
+        const user = this.tg.initDataUnsafe && this.tg.initDataUnsafe.user;
+        if (user) {
+            const displayName = user.username ? `@${user.username}` : (user.first_name || 'Player');
+            tagEl.textContent = `TG: ${displayName}`;
+        } else {
+            tagEl.textContent = 'Browser Mode • Ready for BotFather';
+        }
+    }
+
+    haptic(style = 'light') {
+        try {
+            if (this.tg && this.tg.HapticFeedback) {
+                this.tg.HapticFeedback.impactOccurred(style);
+            }
+        } catch (_) {}
+    }
+
+    initWalletModal() {
+        const modal = document.getElementById('walletModal');
+        const btnOpen = document.getElementById('btnWallet');
+        const btnClose = document.getElementById('btnCloseWallet');
+        const btnConnect = document.getElementById('btnConnectInjected');
+        const statusBox = document.getElementById('walletStatusBox');
+
+        btnOpen.addEventListener('click', () => {
+            this.haptic('light');
+            modal.classList.remove('hidden');
+        });
+
+        btnClose.addEventListener('click', () => {
+            this.haptic('light');
+            modal.classList.add('hidden');
+        });
+
+        btnConnect.addEventListener('click', async () => {
+            this.haptic('medium');
+            const provider = window.trustwallet || window.ethereum;
+
+            if (provider && typeof provider.request === 'function') {
+                try {
+                    const accounts = await provider.request({ method: 'eth_requestAccounts' });
+                    if (accounts && accounts.length > 0) {
+                        this.connectedAccount = accounts[0];
+                        statusBox.innerHTML = `Connected Wallet:<br><strong>${this.connectedAccount}</strong>`;
+                        return;
+                    }
+                } catch (err) {
+                    statusBox.innerHTML = `Connection cancelled or rejected:<br>${err.message || 'Unknown error'}`;
+                    return;
+                }
+            }
+
+            // Deep-link fallback for Telegram mobile WebView or browsers without injected wallet
+            const appUrl = encodeURIComponent(window.location.href);
+            statusBox.innerHTML = `
+                No injected wallet found inside this browser/WebView.<br>
+                <a href="https://link.trustwallet.com/open_url?coin_id=60&url=${appUrl}" target="_blank" rel="noopener" style="color:#00e5ff;text-decoration:underline;display:inline-block;margin-top:6px;">
+                    Open in Trust Wallet Browser
+                </a>
+            `;
+        });
+    }
+}
+
+/**
+ * ============================================================================
+ * TACTILE WEB AUDIO SYNTHESIZER
  * ============================================================================
  */
 class TactileAudio {
@@ -706,7 +858,7 @@ class TactileAudio {
 
 /**
  * ============================================================================
- * VISUAL THEMES & PIECE TEMPLATES (Classic Tetrominoes + Polyominoes + Bombs)
+ * VISUAL THEMES & SHAPE TEMPLATES
  * ============================================================================
  */
 const THEMES = {
@@ -773,7 +925,6 @@ const THEMES = {
 };
 
 const SHAPE_TEMPLATES = [
-    // Classic Tetrominoes
     { id: 'T',   color: 'purple', weight: 12, matrix: [[0,1,0],[1,1,1]] },
     { id: 'I4',  color: 'cyan',   weight: 10, matrix: [[1,1,1,1]] },
     { id: 'O2',  color: 'gold',   weight: 11, matrix: [[1,1],[1,1]] },
@@ -781,8 +932,6 @@ const SHAPE_TEMPLATES = [
     { id: 'J',   color: 'blue',   weight: 11, matrix: [[0,1],[0,1],[1,1]] },
     { id: 'S',   color: 'green',  weight: 10, matrix: [[0,1,1],[1,1,0]] },
     { id: 'Z',   color: 'pink',   weight: 10, matrix: [[1,1,0],[0,1,1]] },
-
-    // Block Blast Polyominoes
     { id: 'DOT', color: 'teal',   weight: 6,  matrix: [[1]] },
     { id: 'I2',  color: 'cyan',   weight: 8,  matrix: [[1,1]] },
     { id: 'I3',  color: 'blue',   weight: 9,  matrix: [[1,1,1]] },
@@ -807,7 +956,7 @@ function rotateMatrixCW(matrix) {
 
 /**
  * ============================================================================
- * TETRIBLAST ULTIMATE ENGINE
+ * TETRIBLAST GAME ENGINE
  * ============================================================================
  */
 class TetriBlastGame {
@@ -815,19 +964,17 @@ class TetriBlastGame {
         this.canvas = document.getElementById('gameCanvas');
         this.ctx = this.canvas.getContext('2d');
         this.audio = new TactileAudio();
+        this.tgBridge = new TelegramMiniAppBridge();
 
         this.GRID_SIZE = 10;
-        // Grid cells store: null OR { color: string, special: 'none' | 'laser' | 'gem2x' }
         this.grid = this.createEmptyGrid();
         this.cellVisuals = this.createEmptyCellVisuals();
 
-        // Game Modes & Themes
         this.modes = ['CLASSIC', 'BLITZ 90s', 'ZEN'];
         this.modeIndex = 0;
         this.themeKeys = ['neon', 'wood', 'candy'];
         this.themeIndex = 0;
 
-        // Metrics & Progression
         this.score = 0;
         this.displayedScore = 0;
         this.bestScore = parseInt(localStorage.getItem('tetriblast_best') || '0', 10);
@@ -836,21 +983,16 @@ class TetriBlastGame {
         this.maxStreak = 0;
         this.gravityMode = false;
         this.gameOver = false;
-
-        // Blitz Timer
         this.blitzTimeRemaining = 90;
 
-        // Fever / Overdrive System
-        this.overdriveCharge = 0; // 0 to 100
+        this.overdriveCharge = 0;
         this.overdriveTurnsLeft = 0;
 
-        // Tactical Assists: Hold Slot & Rerolls
         this.holdPiece = null;
         this.holdUsedThisTurn = false;
         this.rerollsLeft = 2;
         this.nextRerollScoreMilestone = 1000;
 
-        // 3-Piece Tray with Spring Physics
         this.tray = [null, null, null];
         this.draggingIndex = -1;
         this.pointerDownPos = null;
@@ -858,13 +1000,11 @@ class TetriBlastGame {
         this.dragMoved = false;
         this.lastHoverCell = { r: -1, c: -1 };
 
-        // Live Hover Preview & Smart Idle Hint
         this.hoverPreview = null;
         this.validMovesCount = 99;
         this.idleTimeMs = 0;
-        this.hintPlacement = null; // { trayIndex, matrix, r, c }
+        this.hintPlacement = null;
 
-        // VFX Pools
         this.particles = [];
         this.shockwaves = [];
         this.laserBeams = [];
@@ -873,7 +1013,6 @@ class TetriBlastGame {
         this.shakeIntensity = 0;
         this.animClock = 0;
 
-        // Responsive Geometry
         this.layout = {
             width: 0,
             height: 0,
@@ -931,11 +1070,13 @@ class TetriBlastGame {
 
         document.getElementById('btnRestartTop').addEventListener('click', () => {
             this.audio.pickup();
+            this.tgBridge.haptic('light');
             this.startNewGame();
         });
 
         document.getElementById('btnPlayAgain').addEventListener('click', () => {
             this.audio.pickup();
+            this.tgBridge.haptic('medium');
             this.startNewGame();
         });
 
@@ -996,8 +1137,8 @@ class TetriBlastGame {
         const rect = container.getBoundingClientRect();
         const dpr = Math.min(window.devicePixelRatio || 1, 2);
 
-        this.canvas.width = rect.width * dpr;
-        this.canvas.height = rect.height * dpr;
+        this.canvas.width = Math.max(1, rect.width * dpr);
+        this.canvas.height = Math.max(1, rect.height * dpr);
         this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
         const w = rect.width;
@@ -1013,7 +1154,6 @@ class TetriBlastGame {
         const trayY = boardY + boardSize + 12;
         const trayHeight = Math.max(92, h - trayY - 4);
 
-        // Left 23% of bottom dock is HOLD slot; right 77% holds the 3 tray pieces
         const dockLeft = boardX - 6;
         const dockWidth = boardSize + 12;
         const holdW = Math.floor(dockWidth * 0.22);
@@ -1064,7 +1204,6 @@ class TetriBlastGame {
         this.hintPlacement = null;
         this.idleTimeMs = 0;
 
-        // Reset Overdrive, Hold, Rerolls, Blitz timer
         this.overdriveCharge = 0;
         this.overdriveTurnsLeft = 0;
         this.holdPiece = null;
@@ -1089,17 +1228,11 @@ class TetriBlastGame {
         this.spawnTrayBatch(true);
     }
 
-    /**
-     * ========================================================================
-     * PIECE GENERATION (Standard + Bomb Blocks + Laser Cross-Blaster Tiles)
-     * ========================================================================
-     */
     createPieceFromTemplate(tpl, slotIndex, isInitial = false) {
         let mat = tpl.matrix.map(row => [...row]);
         const rots = Math.floor(Math.random() * 4);
         for (let k = 0; k < rots; k++) mat = rotateMatrixCW(mat);
 
-        // Determine if piece is a Bomb or embeds a Laser Cross-Blaster cell
         const isBomb = tpl.id === 'BOMB';
         let laserCell = null;
         if (!isBomb && Math.random() < 0.16) {
@@ -1122,7 +1255,7 @@ class TetriBlastGame {
             color: isBomb ? 'bomb' : (isGoldOverdrive ? 'gold' : tpl.color),
             matrix: mat,
             isBomb,
-            laserCell, // { r, c } relative to matrix
+            laserCell,
             isOverdrivePiece: isGoldOverdrive,
             slotIndex,
             x: slot.x,
@@ -1135,7 +1268,6 @@ class TetriBlastGame {
     }
 
     pickWeightedShape() {
-        // 10% chance to spawn a special 1x1 or 2x2 Bomb Block when board is >= 35% full
         const filledCount = this.grid.flat().filter(Boolean).length;
         if (filledCount >= 32 && Math.random() < 0.12) {
             return {
@@ -1173,6 +1305,7 @@ class TetriBlastGame {
         this.rerollsLeft--;
         this.updateRerollUI();
         this.audio.overdriveFanfare();
+        this.tgBridge.haptic('medium');
         this.idleTimeMs = 0;
         this.hintPlacement = null;
 
@@ -1194,6 +1327,7 @@ class TetriBlastGame {
         if (!incoming) return;
 
         this.audio.holdSwap();
+        this.tgBridge.haptic('light');
         this.holdUsedThisTurn = true;
         this.idleTimeMs = 0;
         this.hintPlacement = null;
@@ -1233,6 +1367,7 @@ class TetriBlastGame {
         }
         piece.scale = 0.68;
         this.audio.rotate();
+        this.tgBridge.haptic('light');
         this.idleTimeMs = 0;
         this.hintPlacement = null;
         this.evaluateBoardState();
@@ -1257,17 +1392,13 @@ class TetriBlastGame {
         }
         if (rotatedAny) {
             this.audio.rotate();
+            this.tgBridge.haptic('light');
             this.idleTimeMs = 0;
             this.hintPlacement = null;
             this.evaluateBoardState();
         }
     }
 
-    /**
-     * ========================================================================
-     * POINTER & KEYBOARD INTERACTION
-     * ========================================================================
-     */
     getCanvasCoords(e) {
         const rect = this.canvas.getBoundingClientRect();
         return {
@@ -1290,14 +1421,12 @@ class TetriBlastGame {
 
             const { holdRect, trayY, slotCenters } = this.layout;
             if (pos.y >= trayY - 16) {
-                // Check if user tapped the HOLD box
                 if (pos.x <= holdRect.x + holdRect.w + 4) {
                     const firstAvailable = this.tray.findIndex(p => p !== null);
                     if (firstAvailable !== -1) this.swapWithHold(firstAvailable);
                     return;
                 }
 
-                // Otherwise find closest tray slot
                 let bestSlot = -1;
                 let bestDist = Infinity;
                 slotCenters.forEach((sc, idx) => {
@@ -1313,6 +1442,7 @@ class TetriBlastGame {
                     this.lastHoverCell = { r: -1, c: -1 };
                     this.canvas.setPointerCapture(e.pointerId);
                     this.audio.pickup();
+                    this.tgBridge.haptic('light');
                     this.updateDragTarget(pos, e.pointerType);
                 }
             }
@@ -1336,7 +1466,6 @@ class TetriBlastGame {
             const piece = this.tray[idx];
             const pos = this.pointerCurrentPos || this.pointerDownPos;
 
-            // Check if dragged directly onto the HOLD box
             const { holdRect } = this.layout;
             const droppedInHold = pos &&
                 pos.x >= holdRect.x - 10 && pos.x <= holdRect.x + holdRect.w + 10 &&
@@ -1440,11 +1569,6 @@ class TetriBlastGame {
         }
     }
 
-    /**
-     * ========================================================================
-     * BOARD PLACEMENT, BOMBS, LASERS, GEMS, LINE CLEARS & OVERDRIVE
-     * ========================================================================
-     */
     canPlace(matrix, startR, startC) {
         for (let r = 0; r < matrix.length; r++) {
             for (let c = 0; c < matrix[r].length; c++) {
@@ -1506,7 +1630,6 @@ class TetriBlastGame {
         this.idleTimeMs = 0;
         this.hintPlacement = null;
 
-        // Handle Bomb Block Detonation!
         if (piece.isBomb) {
             this.detonateBomb(piece, startR, startC);
             if (this.tray.every(slot => slot === null)) this.spawnTrayBatch(false);
@@ -1532,6 +1655,7 @@ class TetriBlastGame {
         }
 
         this.audio.placeBlock();
+        this.tgBridge.haptic('light');
         const mult = piece.isOverdrivePiece ? 2 : 1;
         this.addScore(placedCells * 10 * mult);
 
@@ -1544,7 +1668,6 @@ class TetriBlastGame {
         if (clearedCount === 0) {
             this.streak = 0;
             this.updateStreakUI();
-            // Small chance to spawn a 2x Multiplier Gem on a random occupied cell
             this.maybeSpawnMultiplierGem();
         }
 
@@ -1578,6 +1701,7 @@ class TetriBlastGame {
         }
 
         this.audio.bombExplosion();
+        this.tgBridge.haptic('heavy');
         this.triggerShake(14);
         this.shockwaves.push({
             x: centerX,
@@ -1662,7 +1786,6 @@ class TetriBlastGame {
 
         if (fullRows.size === 0 && fullCols.size === 0) return 0;
 
-        // Check if any Laser Cross-Blaster tiles are inside the cleared rows/cols!
         let triggeredLaser = false;
         const scanQueue = [];
         fullRows.forEach(r => { for (let c = 0; c < this.GRID_SIZE; c++) scanQueue.push({ r, c }); });
@@ -1680,7 +1803,6 @@ class TetriBlastGame {
                 triggeredLaser = true;
                 fullRows.add(r);
                 fullCols.add(c);
-                // Add visual laser beam cross
                 this.laserBeams.push({
                     x: this.layout.boardX + (c + 0.5) * this.layout.cellSize,
                     y: this.layout.boardY + (r + 0.5) * this.layout.cellSize,
@@ -1697,7 +1819,6 @@ class TetriBlastGame {
         this.linesCleared += totalLines;
         this.updateStreakUI();
 
-        // Collect all unique cells to blast & count 2x Multiplier Gems
         const toClear = new Map();
         let gemMultiplier = 1;
 
@@ -1735,10 +1856,8 @@ class TetriBlastGame {
         const earned = (lineBonus + streakBonus + allClearBonus) * finalMult;
         this.addScore(earned);
 
-        // Charge Fever Overdrive Meter
         this.chargeOverdrive(totalLines * 18 + (this.streak * 6) + (gemMultiplier > 1 ? 20 : 0));
 
-        // Blitz Mode Time Bonus
         if (this.getCurrentMode() === 'BLITZ 90s' && totalLines >= 2) {
             const bonusSec = totalLines * 2;
             this.blitzTimeRemaining = Math.min(99, this.blitzTimeRemaining + bonusSec);
@@ -1753,9 +1872,9 @@ class TetriBlastGame {
             });
         }
 
-        // Audio + Shake + Shockwave
         if (triggeredLaser) this.audio.laserBlast();
         this.audio.clearLines(totalLines, this.streak);
+        this.tgBridge.haptic('medium');
         this.triggerShake(Math.min(14, 4 + totalLines * 2.5));
 
         this.shockwaves.push({
@@ -1802,6 +1921,7 @@ class TetriBlastGame {
             this.overdriveCharge = 0;
             this.overdriveTurnsLeft = 3;
             this.audio.overdriveFanfare();
+            this.tgBridge.haptic('heavy');
             this.triggerShake(10);
             this.floatingTexts.push({
                 text: 'OVERDRIVE MODE! 2X GOLD!',
@@ -1812,7 +1932,6 @@ class TetriBlastGame {
                 scale: 1.3,
                 color: '#ffd600'
             });
-            // Turn current remaining tray pieces golden!
             this.tray.forEach(p => {
                 if (p && !p.isBomb) {
                     p.color = 'gold';
@@ -1859,11 +1978,6 @@ class TetriBlastGame {
         }
     }
 
-    /**
-     * ========================================================================
-     * BOARD EVALUATION: VALID MOVES, DANGER PULSE, SMART HINT & GAME OVER
-     * ========================================================================
-     */
     findAllValidPlacements() {
         const validMoves = [];
         for (let idx = 0; idx < 3; idx++) {
@@ -1892,7 +2006,6 @@ class TetriBlastGame {
         this.validMovesCount = validMoves.length;
         this.hintPlacement = validMoves.length > 0 ? validMoves[0] : null;
 
-        // Also check if swapping with Hold slot could save the player!
         let holdCanFit = false;
         if (!this.holdUsedThisTurn) {
             if (this.holdPiece === null && remaining.length > 1) {
@@ -1912,7 +2025,6 @@ class TetriBlastGame {
 
         if (validMoves.length === 0 && !holdCanFit) {
             if (this.getCurrentMode() === 'ZEN') {
-                // ZEN Mode Rescue: Dissolve the 3 most crowded rows smoothly!
                 this.triggerZenRescue();
             } else {
                 this.triggerGameOver('NO MOVES LEFT', 'No remaining blocks can fit on the board.');
@@ -1954,6 +2066,7 @@ class TetriBlastGame {
     triggerGameOver(headline, subtitle) {
         this.gameOver = true;
         this.audio.gameOver();
+        this.tgBridge.haptic('heavy');
         document.getElementById('modalHeadline').textContent = headline;
         document.getElementById('modalSub').textContent = subtitle;
         document.getElementById('finalScore').textContent = this.score.toLocaleString();
@@ -1971,7 +2084,6 @@ class TetriBlastGame {
             this.bestScore = this.score;
             localStorage.setItem('tetriblast_best', this.bestScore.toString());
         }
-        // Award +1 Reroll every 1,000 points
         while (this.score >= this.nextRerollScoreMilestone) {
             this.rerollsLeft++;
             this.nextRerollScoreMilestone += 1000;
@@ -2009,15 +2121,9 @@ class TetriBlastGame {
         this.shakeTime = 240;
     }
 
-    /**
-     * ========================================================================
-     * 60FPS PHYSICS UPDATE & GLOSSY RENDERER
-     * ========================================================================
-     */
     update(dt) {
         this.animClock += dt * 0.005;
 
-        // Blitz 90s countdown
         if (!this.gameOver && this.getCurrentMode() === 'BLITZ 90s') {
             this.blitzTimeRemaining = Math.max(0, this.blitzTimeRemaining - dt / 1000);
             const tEl = document.getElementById('timerDisplay');
@@ -2030,12 +2136,10 @@ class TetriBlastGame {
             }
         }
 
-        // Track idle time for smart hint
         if (!this.gameOver && this.draggingIndex === -1) {
             this.idleTimeMs += dt;
         }
 
-        // Smooth score roll-up
         if (this.displayedScore < this.score) {
             const diff = this.score - this.displayedScore;
             this.displayedScore += Math.max(1, diff * 0.22);
@@ -2045,7 +2149,6 @@ class TetriBlastGame {
 
         if (this.shakeTime > 0) this.shakeTime = Math.max(0, this.shakeTime - dt);
 
-        // Cell spring animations
         for (let r = 0; r < this.GRID_SIZE; r++) {
             for (let c = 0; c < this.GRID_SIZE; c++) {
                 const vis = this.cellVisuals[r][c];
@@ -2055,7 +2158,6 @@ class TetriBlastGame {
             }
         }
 
-        // Tray pieces spring interpolation
         for (let i = 0; i < 3; i++) {
             const p = this.tray[i];
             if (!p) continue;
@@ -2065,7 +2167,6 @@ class TetriBlastGame {
             p.scale += (p.targetScale - p.scale) * 0.25;
         }
 
-        // Particles
         for (let i = this.particles.length - 1; i >= 0; i--) {
             const pt = this.particles[i];
             pt.x += pt.vx;
@@ -2075,7 +2176,6 @@ class TetriBlastGame {
             if (pt.life <= 0) this.particles.splice(i, 1);
         }
 
-        // Shockwaves
         for (let i = this.shockwaves.length - 1; i >= 0; i--) {
             const sw = this.shockwaves[i];
             sw.radius += (sw.maxRadius - sw.radius) * 0.14;
@@ -2083,13 +2183,11 @@ class TetriBlastGame {
             if (sw.alpha <= 0) this.shockwaves.splice(i, 1);
         }
 
-        // Laser Beams
         for (let i = this.laserBeams.length - 1; i >= 0; i--) {
             this.laserBeams[i].life -= 0.045;
             if (this.laserBeams[i].life <= 0) this.laserBeams.splice(i, 1);
         }
 
-        // Floating Callouts
         for (let i = this.floatingTexts.length - 1; i >= 0; i--) {
             const ft = this.floatingTexts[i];
             ft.y += ft.vy;
@@ -2128,7 +2226,6 @@ class TetriBlastGame {
 
         ctx.shadowColor = 'transparent';
 
-        // Wood-grain subtle stripes when Wooden Zen theme is active
         if (theme.name === 'WOOD') {
             ctx.strokeStyle = 'rgba(62, 39, 35, 0.16)';
             ctx.lineWidth = 1;
@@ -2139,7 +2236,6 @@ class TetriBlastGame {
             ctx.lineTo(left + s - 3, top + s * 0.68);
             ctx.stroke();
         } else {
-            // Top Bevel Gloss
             const glossGrad = ctx.createLinearGradient(left, top, left, top + s * 0.55);
             glossGrad.addColorStop(0, 'rgba(255, 255, 255, 0.48)');
             glossGrad.addColorStop(1, 'rgba(255, 255, 255, 0.0)');
@@ -2148,13 +2244,11 @@ class TetriBlastGame {
             ctx.fill();
         }
 
-        // Inner Rim Border
         ctx.strokeStyle = 'rgba(255, 255, 255, 0.3)';
         ctx.lineWidth = 1.2;
         this.roundRect(ctx, left + 0.8, top + 0.8, s - 1.6, s - 1.6, radius);
         ctx.stroke();
 
-        // Special Tile Badges (Bomb Core, Laser Crosshair, or 2X Multiplier Diamond)
         if (colorKey === 'bomb') {
             const pulse = 0.85 + Math.sin(this.animClock * 3) * 0.15;
             ctx.fillStyle = '#fff59d';
@@ -2224,7 +2318,6 @@ class TetriBlastGame {
             ctx.translate((Math.random() - 0.5) * mag, (Math.random() - 0.5) * mag);
         }
 
-        // 1. Draw 10x10 Board Backing (Pulses gold in Overdrive, amber/red in Danger)
         ctx.save();
         ctx.fillStyle = theme.boardBg;
         let borderCol = theme.boardBorder;
@@ -2253,7 +2346,6 @@ class TetriBlastGame {
         ctx.stroke();
         ctx.restore();
 
-        // 2. Draw Recessed Empty Grid Slots
         for (let r = 0; r < this.GRID_SIZE; r++) {
             for (let c = 0; c < this.GRID_SIZE; c++) {
                 const cx = boardX + c * cellSize;
@@ -2265,7 +2357,6 @@ class TetriBlastGame {
             }
         }
 
-        // 3. Draw Smart Idle Hint Ghost (after 5.5s of idle hesitation)
         if (this.idleTimeMs > 5500 && this.hintPlacement && this.draggingIndex === -1 && !this.gameOver) {
             const { matrix, r: hr, c: hc } = this.hintPlacement;
             const pulseAlpha = 0.16 + Math.sin(this.animClock * 2) * 0.1;
@@ -2286,7 +2377,6 @@ class TetriBlastGame {
             }
         }
 
-        // 4. Draw Placed Board Blocks
         for (let r = 0; r < this.GRID_SIZE; r++) {
             for (let c = 0; c < this.GRID_SIZE; c++) {
                 const cellObj = this.grid[r][c];
@@ -2298,7 +2388,6 @@ class TetriBlastGame {
             }
         }
 
-        // 5. Draw Snap Preview & Row/Column/Bomb Blast Highlight Glow
         if (this.hoverPreview && this.draggingIndex !== -1) {
             const { r: startR, c: startC, clearRows, clearCols, bombCells, colorKey } = this.hoverPreview;
             const piece = this.tray[this.draggingIndex];
@@ -2346,7 +2435,6 @@ class TetriBlastGame {
             }
         }
 
-        // 6. Draw Left HOLD Slot Box & Right 3-Piece Tray Dock
         ctx.save();
         ctx.fillStyle = theme.trayBg;
         ctx.strokeStyle = this.holdUsedThisTurn ? 'rgba(255,255,255,0.08)' : theme.boardBorder;
@@ -2371,7 +2459,6 @@ class TetriBlastGame {
             );
         }
 
-        // Main 3-Piece Tray Dock
         const trayDockX = holdRect.x + holdRect.w + 6;
         const trayDockW = (boardSize + 12) - holdRect.w - 6;
         ctx.fillStyle = theme.trayBg;
@@ -2381,7 +2468,6 @@ class TetriBlastGame {
         ctx.stroke();
         ctx.restore();
 
-        // 7. Draw Tray Pieces
         for (let i = 0; i < 3; i++) {
             if (i === this.draggingIndex) continue;
             this.renderTrayPiece(ctx, this.tray[i]);
@@ -2390,7 +2476,6 @@ class TetriBlastGame {
             this.renderTrayPiece(ctx, this.tray[this.draggingIndex]);
         }
 
-        // 8. Draw Laser Beams, Shockwaves & Particles
         this.laserBeams.forEach(lb => {
             ctx.save();
             ctx.globalAlpha = Math.max(0, lb.life);
@@ -2425,7 +2510,6 @@ class TetriBlastGame {
             ctx.restore();
         });
 
-        // 9. Draw Floating Callouts
         this.floatingTexts.forEach(ft => {
             ctx.save();
             ctx.globalAlpha = Math.min(1, ft.life * 1.4);
