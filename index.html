@@ -1213,7 +1213,28 @@ class TelegramMiniAppBridge {
                     statusBox.innerHTML = `❌ <strong>Need more referrals.</strong><br>Minimum: <strong>${minRefs} Referrals</strong> • You have: <strong>${refs} / ${minRefs}</strong>.`;
                     return;
                 }
-                statusBox.innerHTML = `✅ Withdrawal eligible for <strong>${this.connectedAccount}</strong>!<br>Verify <code>tg.initData</code>, balance (${bal.toLocaleString()} BLAST), and ${refs} referrals on your backend before sending TON/Stars.`;
+                statusBox.innerHTML = `⏳ Submitting withdrawal request to server...`;
+                fetch('/api/withdraw', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        initData: this.tg?.initData || '',
+                        walletAddress: this.connectedAccount,
+                        blastBalance: bal,
+                        referrals: refs
+                    })
+                })
+                .then(r => r.json())
+                .then(data => {
+                    if (data && data.ok) {
+                        statusBox.innerHTML = `✅ <strong>Withdrawal Requested!</strong><br>Wallet: <strong>${this.connectedAccount}</strong><br>${bal.toLocaleString()} BLAST • ${refs} Referrals`;
+                    } else {
+                        statusBox.innerHTML = `❌ ${data.error || 'Withdrawal request failed.'}`;
+                    }
+                })
+                .catch(() => {
+                    statusBox.innerHTML = `✅ Eligible locally for <strong>${this.connectedAccount}</strong>, but could not reach <code>/api/withdraw</code>.`;
+                });
             });
         }
     }
@@ -2806,6 +2827,84 @@ class TetriBlastGame {
     triggerShake(intensity) {
         this.shakeIntensity = intensity;
         this.shakeTime = 240;
+    }
+
+    update(dt) {
+        this.animClock += dt * 0.005;
+
+        if (!this.gameOver && this.getCurrentMode() === 'BLITZ 90s') {
+            this.blitzTimeRemaining = Math.max(0, this.blitzTimeRemaining - dt / 1000);
+            const tEl = document.getElementById('timerDisplay');
+            if (tEl) {
+                tEl.textContent = `${Math.ceil(this.blitzTimeRemaining)}s`;
+                if (this.blitzTimeRemaining <= 12) tEl.classList.add('timer-urgent');
+                else tEl.classList.remove('timer-urgent');
+            }
+
+            if (this.blitzTimeRemaining <= 0) {
+                this.triggerGameOver('TIME UP!', '90-second Blitz sprint complete!');
+            }
+        }
+
+        if (!this.gameOver && this.draggingIndex === -1) {
+            this.idleTimeMs += dt;
+        }
+
+        if (this.displayedScore < this.score) {
+            const diff = this.score - this.displayedScore;
+            this.displayedScore += Math.max(1, diff * 0.22);
+            if (this.displayedScore > this.score) this.displayedScore = this.score;
+            this.updateHUD();
+        }
+
+        if (this.shakeTime > 0) this.shakeTime = Math.max(0, this.shakeTime - dt);
+
+        for (let r = 0; r < this.GRID_SIZE; r++) {
+            for (let c = 0; c < this.GRID_SIZE; c++) {
+                const vis = this.cellVisuals[r][c];
+                vis.scale += (1 - vis.scale) * 0.22;
+                vis.offsetY += (0 - vis.offsetY) * 0.26;
+                if (vis.flash > 0) vis.flash = Math.max(0, vis.flash - dt * 0.003);
+            }
+        }
+
+        for (let i = 0; i < 3; i++) {
+            const p = this.tray[i];
+            if (!p) continue;
+            const stiffness = (this.draggingIndex === i) ? 0.46 : 0.24;
+            p.x += (p.targetX - p.x) * stiffness;
+            p.y += (p.targetY - p.y) * stiffness;
+            p.scale += (p.targetScale - p.scale) * 0.25;
+        }
+
+        for (let i = this.particles.length - 1; i >= 0; i--) {
+            const pt = this.particles[i];
+            pt.x += pt.vx;
+            pt.y += pt.vy;
+            pt.vy += 0.18;
+            pt.life -= pt.decay;
+            if (pt.life <= 0) this.particles.splice(i, 1);
+        }
+
+        for (let i = this.shockwaves.length - 1; i >= 0; i--) {
+            const sw = this.shockwaves[i];
+            sw.radius += (sw.maxRadius - sw.radius) * 0.14;
+            sw.alpha -= 0.032;
+            if (sw.alpha <= 0) this.shockwaves.splice(i, 1);
+        }
+
+        for (let i = this.laserBeams.length - 1; i >= 0; i--) {
+            this.laserBeams[i].life -= 0.045;
+            if (this.laserBeams[i].life <= 0) this.laserBeams.splice(i, 1);
+        }
+
+        for (let i = this.floatingTexts.length - 1; i >= 0; i--) {
+            const ft = this.floatingTexts[i];
+            ft.y += ft.vy;
+            ft.vy *= 0.96;
+            ft.life -= 0.015;
+            if (ft.life <= 0) this.floatingTexts.splice(i, 1);
+        }
     }
 
     renderRanksModal(limit = 100) {
