@@ -965,17 +965,28 @@ class TelegramMiniAppBridge {
             if (window.TON_CONNECT_UI && window.TON_CONNECT_UI.TonConnectUI) {
                 const manifestUrl = new URL('tonconnect-manifest.json', window.location.href).toString();
                 this.tonConnectUI = new window.TON_CONNECT_UI.TonConnectUI({
-                    manifestUrl
+                    manifestUrl,
+                    actionsConfiguration: {
+                        twaReturnUrl: 'https://t.me/tetriblastbot'
+                    }
                 });
                 this.tonConnectUI.onStatusChange((wallet) => {
                     const statusBox = document.getElementById('walletStatusBox');
+                    const btnConnectTon = document.getElementById('btnConnectTelegramWallet');
+                    const bal = parseInt(localStorage.getItem('tetriblast_blast') || '0', 10);
+                    const refs = parseInt(localStorage.getItem('tetriblast_referrals') || '0', 10);
                     if (wallet && wallet.account && wallet.account.address) {
                         this.connectedAccount = `TON:${wallet.account.address}`;
                         const shortAddr = `${wallet.account.address.slice(0, 6)}...${wallet.account.address.slice(-6)}`;
+                        if (btnConnectTon) btnConnectTon.textContent = 'DISCONNECT TON WALLET';
                         if (statusBox) {
-                            const bal = parseInt(localStorage.getItem('tetriblast_blast') || '0', 10);
-                            const refs = parseInt(localStorage.getItem('tetriblast_referrals') || '0', 10);
-                            statusBox.innerHTML = `✅ Connected DeFi Wallet: <strong>${shortAddr}</strong><br>Earned BLAST: <strong style="color:var(--accent-gold);">${bal.toLocaleString()}</strong> • Referrals: <strong style="color:var(--accent-cyan);">${refs} / 5</strong>`;
+                            statusBox.innerHTML = `✅ Connected Main DeFi Wallet: <strong>${shortAddr}</strong><br>Earned BLAST: <strong style="color:var(--accent-gold);">${bal.toLocaleString()}</strong> • Referrals: <strong style="color:var(--accent-cyan);">${refs} / 5</strong>`;
+                        }
+                    } else {
+                        this.connectedAccount = null;
+                        if (btnConnectTon) btnConnectTon.textContent = 'CONNECT TELEGRAM WALLET (TON)';
+                        if (statusBox) {
+                            statusBox.innerHTML = `Status: Disconnected<br>Earned BLAST: <strong style="color:var(--accent-gold);">${bal.toLocaleString()}</strong><br>Referrals: <strong style="color:var(--accent-cyan);">${refs} / 5</strong><br>Withdrawal Rules: Connected Wallet • Min 5,000 BLAST • Min 5 Referrals`;
                         }
                     }
                 });
@@ -1140,6 +1151,10 @@ class TelegramMiniAppBridge {
                 this.haptic('medium');
                 if (this.tonConnectUI) {
                     try {
+                        if (this.tonConnectUI.connected) {
+                            await this.tonConnectUI.disconnect();
+                            return;
+                        }
                         statusBox.innerHTML = `⏳ Opening Telegram Wallet (TON)...`;
                         await this.tonConnectUI.openModal();
                         return;
