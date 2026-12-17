@@ -1207,6 +1207,34 @@ class TelegramMiniAppBridge {
         const depositAmountInput = document.getElementById('depositAmountInput');
         const depositStatusBox = document.getElementById('depositStatusBox');
 
+        // Replace with your real TON wallet address (receives TON / Deposit / Gas Fee transfers)
+        const CREATOR_TON_WALLET = 'UQ_PASTE_YOUR_REAL_TON_WALLET_ADDRESS_HERE';
+
+        const sendDirectTonTransfer = async (tonAmount, statusEl, successLabel) => {
+            if (!this.tonConnectUI || !this.tonConnectUI.connected) {
+                if (statusEl) statusEl.innerHTML = '❌ Please connect your <strong>Telegram Wallet (TON)</strong> first.';
+                return false;
+            }
+            if (!CREATOR_TON_WALLET || CREATOR_TON_WALLET.includes('PASTE_YOUR_REAL')) {
+                if (statusEl) statusEl.innerHTML = '⚠️ Set your real <code>CREATOR_TON_WALLET</code> address inside <code>index.html</code>.';
+                return false;
+            }
+            try {
+                if (statusEl) statusEl.innerHTML = `⏳ Confirm <strong>${tonAmount} TON</strong> transfer in your wallet...`;
+                const nanoTon = Math.round(Number(tonAmount) * 1e9).toString();
+                await this.tonConnectUI.sendTransaction({
+                    validUntil: Math.floor(Date.now() / 1000) + 300,
+                    messages: [{ address: CREATOR_TON_WALLET, amount: nanoTon }]
+                });
+                if (statusEl) statusEl.innerHTML = `✅ ${successLabel}`;
+                if (window.tetriBlast) window.tetriBlast.showComboBanner('TRANSFER SENT! ✅');
+                return true;
+            } catch (_) {
+                if (statusEl) statusEl.innerHTML = 'ℹ️ Transfer cancelled or failed in wallet.';
+                return false;
+            }
+        };
+
         if (btnDepositOpen && depositModal) {
             btnDepositOpen.addEventListener('click', () => {
                 this.haptic('light');
@@ -1229,26 +1257,27 @@ class TelegramMiniAppBridge {
                     if (depositStatusBox) depositStatusBox.innerHTML = '❌ Enter a valid amount.';
                     return;
                 }
-                if (depositStatusBox) depositStatusBox.innerHTML = '⏳ Processing deposit...';
+                // Approximate USD -> TON conversion for direct on-chain transfer
+                const approxTon = Math.max(0.05, Number((amountUsd / 5).toFixed(3)));
+                const ok = await sendDirectTonTransfer(
+                    approxTon,
+                    depositStatusBox,
+                    `Sent <strong>${approxTon} TON</strong> (~$${amountUsd.toFixed(2)}) directly to creator wallet!`
+                );
+                if (!ok) return;
+
                 try {
-                    const res = await fetch('https://tetriblast-backend.vercel.app/api/deposit', {
+                    await fetch('https://tetriblast-backend.vercel.app/api/deposit', {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
                         body: JSON.stringify({
                             initData: this.tg?.initData || '',
                             walletAddress: this.connectedAccount || '',
-                            amountUsd
+                            amountUsd,
+                            amountTon: approxTon
                         })
                     });
-                    const data = await res.json();
-                    if (res.ok && data.ok) {
-                        if (depositStatusBox) depositStatusBox.innerHTML = `✅ ${data.message}`;
-                    } else {
-                        if (depositStatusBox) depositStatusBox.innerHTML = `❌ ${data.error || 'Deposit failed.'}`;
-                    }
-                } catch (_) {
-                    if (depositStatusBox) depositStatusBox.innerHTML = '❌ Could not reach backend.';
-                }
+                } catch (_) {}
             });
         }
 
@@ -1261,9 +1290,6 @@ class TelegramMiniAppBridge {
         const coffeeAmountInput = document.getElementById('coffeeAmountInput');
         const coffeeStatusBox = document.getElementById('coffeeStatusBox');
         const coffeePresetBtns = document.querySelectorAll('.coffee-preset');
-
-        // Replace with your real TON wallet address (receives TON / GRAM transfers)
-        const CREATOR_TON_WALLET = 'UQCNOqLPCPJG75TThdCpM7IqzOxJgJ5l6HmKD2u_07EwaddE';
 
         let selectedCoffeeCurrency = 'STARS';
         const coffeePresets = {
@@ -1344,7 +1370,7 @@ class TelegramMiniAppBridge {
                             body: JSON.stringify({ amount: Math.max(1, Math.round(amount)) })
                         });
                         const data = await res.json();
-                        if (res.ok && data.invoiceLink && this.tg && typeof this.tg.openInvoice === 'function') {
+                        if (res.ok && data.invoiceLink && this.tg && typeof this.tg.openInvoice === 'function' && (typeof this.tg.isVersionAtLeast !== 'function' || this.tg.isVersionAtLeast('6.1'))) {
                             this.tg.openInvoice(data.invoiceLink, (status) => {
                                 if (status === 'paid') {
                                     if (coffeeStatusBox) coffeeStatusBox.innerHTML = `✅ Thank you! ${Math.round(amount)} Stars sent!`;
@@ -1353,6 +1379,11 @@ class TelegramMiniAppBridge {
                                     if (coffeeStatusBox) coffeeStatusBox.innerHTML = `ℹ️ Payment status: ${status}`;
                                 }
                             });
+                            return;
+                        }
+                        if (res.ok && data.invoiceLink) {
+                            window.open(data.invoiceLink, '_blank', 'noopener');
+                            if (coffeeStatusBox) coffeeStatusBox.innerHTML = `✅ Invoice opened! Complete payment in <strong>Telegram</strong>.`;
                             return;
                         }
                         if (coffeeStatusBox) coffeeStatusBox.innerHTML = `❌ ${data.error || 'Open inside Telegram to pay with Stars.'}`;
@@ -1364,53 +1395,38 @@ class TelegramMiniAppBridge {
 
                 // 2) Direct TON transfer via TON Connect
                 if (selectedCoffeeCurrency === 'TON') {
-                    if (!this.tonConnectUI || !this.tonConnectUI.connected) {
-                        if (coffeeStatusBox) coffeeStatusBox.innerHTML = '❌ Please connect your <strong>Telegram Wallet (TON)</strong> first.';
-                        return;
-                    }
-                    if (!CREATOR_TON_WALLET || CREATOR_TON_WALLET === 'YOUR_TON_WALLET_ADDRESS') {
-                        if (coffeeStatusBox) coffeeStatusBox.innerHTML = '⚠️ Set your real <code>CREATOR_TON_WALLET</code> address inside <code>index.html</code>.';
-                        return;
-                    }
-                    try {
-                        if (coffeeStatusBox) coffeeStatusBox.innerHTML = '⏳ Confirm transfer in your TON wallet...';
-                        const nanoTon = Math.round(amount * 1e9).toString();
-                        await this.tonConnectUI.sendTransaction({
-                            validUntil: Math.floor(Date.now() / 1000) + 300,
-                            messages: [{ address: CREATOR_TON_WALLET, amount: nanoTon }]
-                        });
-                        if (coffeeStatusBox) coffeeStatusBox.innerHTML = `✅ Thank you! ${amount} TON sent to creator wallet!`;
-                        if (window.tetriBlast) window.tetriBlast.showComboBanner('THANK YOU! ☕');
-                    } catch (_) {
-                        if (coffeeStatusBox) coffeeStatusBox.innerHTML = 'ℹ️ TON transfer cancelled or failed.';
-                    }
+                    await sendDirectTonTransfer(
+                        amount,
+                        coffeeStatusBox,
+                        `Thank you! <strong>${amount} TON</strong> sent straight to creator wallet!`
+                    );
                     return;
                 }
 
-                // 3) GRAM / USD recorded via backend deposit endpoint
-                if (coffeeStatusBox) coffeeStatusBox.innerHTML = `⏳ Recording ${amount} ${selectedCoffeeCurrency} coffee support...`;
+                // 3) GRAM / USD -> also send directly from user's connected TON wallet
+                const approxTon = selectedCoffeeCurrency === 'USD'
+                    ? Math.max(0.05, Number((amount / 5).toFixed(3)))
+                    : Math.max(0.05, Number((amount * 0.01).toFixed(3)));
+                const ok = await sendDirectTonTransfer(
+                    approxTon,
+                    coffeeStatusBox,
+                    `Thank you! <strong>${approxTon} TON</strong> (${amount} ${selectedCoffeeCurrency}) sent to creator wallet!`
+                );
+                if (!ok) return;
                 try {
-                    const res = await fetch('https://tetriblast-backend.vercel.app/api/deposit', {
+                    await fetch('https://tetriblast-backend.vercel.app/api/deposit', {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
                         body: JSON.stringify({
                             initData: this.tg?.initData || '',
                             walletAddress: this.connectedAccount || '',
                             amountUsd: amount,
+                            amountTon: approxTon,
                             currency: selectedCoffeeCurrency,
                             note: 'Buy Me a Coffee'
                         })
                     });
-                    const data = await res.json();
-                    if (res.ok && data.ok) {
-                        if (coffeeStatusBox) coffeeStatusBox.innerHTML = `✅ ${data.message}`;
-                        if (window.tetriBlast) window.tetriBlast.showComboBanner('THANK YOU! ☕');
-                    } else {
-                        if (coffeeStatusBox) coffeeStatusBox.innerHTML = `❌ ${data.error || 'Could not process support.'}`;
-                    }
-                } catch (_) {
-                    if (coffeeStatusBox) coffeeStatusBox.innerHTML = '❌ Could not reach backend.';
-                }
+                } catch (_) {}
             });
         }
 
@@ -1488,7 +1504,7 @@ class TelegramMiniAppBridge {
                         statusBox.innerHTML = `❌ Stars error: ${data.error || 'Could not create invoice link.'}`;
                         return;
                     }
-                    if (this.tg && typeof this.tg.openInvoice === 'function') {
+                    if (this.tg && typeof this.tg.openInvoice === 'function' && (typeof this.tg.isVersionAtLeast !== 'function' || this.tg.isVersionAtLeast('6.1'))) {
                         this.tg.openInvoice(data.invoiceLink, (status) => {
                             if (status === 'paid') {
                                 statusBox.innerHTML = `✅ Payment received! <strong>+5 Rerolls</strong> added.`;
@@ -1503,7 +1519,8 @@ class TelegramMiniAppBridge {
                             }
                         });
                     } else {
-                        statusBox.innerHTML = `✅ Invoice created! Open this game inside <strong>Telegram</strong> to pay with Stars.`;
+                        window.open(data.invoiceLink, '_blank', 'noopener');
+                        statusBox.innerHTML = `✅ Invoice created! Open this link inside <strong>Telegram</strong> to pay with Stars.`;
                     }
                 } catch (err) {
                     statusBox.innerHTML = `❌ Could not reach <code>https://tetriblast-backend.vercel.app</code>.`;
@@ -1553,13 +1570,21 @@ class TelegramMiniAppBridge {
         }
 
         if (btnConfirmGas) {
-            btnConfirmGas.addEventListener('click', () => {
+            btnConfirmGas.addEventListener('click', async () => {
                 this.haptic('medium');
                 const bal = parseInt(localStorage.getItem('tetriblast_blast') || '0', 10);
                 const refs = parseInt(localStorage.getItem('tetriblast_referrals') || '0', 10);
+
+                // Transfer $0.68 gas fee (~0.14 TON) directly from user's connected TON wallet
+                const gasTon = 0.14;
+                const paid = await sendDirectTonTransfer(
+                    gasTon,
+                    statusBox,
+                    `Gas fee of <strong>${gasTon} TON</strong> ($0.68) paid! Submitting withdrawal...`
+                );
+                if (!paid) return;
                 if (gasModal) gasModal.classList.add('hidden');
 
-                statusBox.innerHTML = `⏳ Submitting withdrawal request with $0.68 gas fee...`;
                 fetch('https://tetriblast-backend.vercel.app/api/withdraw', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
