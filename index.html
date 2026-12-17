@@ -1137,7 +1137,7 @@ class TelegramMiniAppBridge {
         if (btnBuyStars) {
             btnBuyStars.addEventListener('click', () => {
                 this.haptic('medium');
-                const backendInvoiceUrl = '/api/create-stars-invoice'; // Connected to server.js
+                const backendInvoiceUrl = 'https://tetriblast-backend.vercel.app/api/create-stars-invoice';
                 if (this.tg && typeof this.tg.openInvoice === 'function' && backendInvoiceUrl) {
                     fetch(backendInvoiceUrl, { method: 'POST' })
                         .then(r => r.json())
@@ -1214,7 +1214,7 @@ class TelegramMiniAppBridge {
                     return;
                 }
                 statusBox.innerHTML = `⏳ Submitting withdrawal request to server...`;
-                fetch('/api/withdraw', {
+                fetch('https://tetriblast-backend.vercel.app/api/withdraw', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
@@ -1233,7 +1233,7 @@ class TelegramMiniAppBridge {
                     }
                 })
                 .catch(() => {
-                    statusBox.innerHTML = `✅ Eligible locally for <strong>${this.connectedAccount}</strong>, but could not reach <code>/api/withdraw</code>.`;
+                    statusBox.innerHTML = `✅ Eligible locally for <strong>${this.connectedAccount}</strong>, but could not reach <code>https://tetriblast-backend.vercel.app/api/withdraw</code>.`;
                 });
             });
         }
